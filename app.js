@@ -35,8 +35,21 @@ const COACH_KEY_HASH = "aa9d3b8d364619c61eac17f438d01bfbb8ca3fea5cb1d8ae7c0f42e3
 if (params.get("k")) { localStorage.setItem("soulora_coach_key", params.get("k")); history.replaceState(null, "", location.pathname + (roomId ? "?room=" + roomId : "")); }
 let isHost = false;
 async function sha256(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
-const roleReady = sha256(localStorage.getItem("soulora_coach_key") || "").then(h => {
-  isHost = !roomId && h === COACH_KEY_HASH;
+// Coach password: the code keeps only a salted, 600,000 round fingerprint, never the password.
+const COACH_PW_SALT = "3a13d3b75d8fda79f896637f11838a41";
+const COACH_PW_CHECK = "53342ac0ae71cfbfcc11f32299012daf2ebd65d6247aefdd065fc04b2f40e86a";
+const hexOf = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+async function pwToken(pw) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  const salt = Uint8Array.from(COACH_PW_SALT.match(/../g).map(h => parseInt(h, 16)));
+  return hexOf(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 }, k, 256));
+}
+async function coachUnlocked() {
+  if (await sha256(localStorage.getItem("soulora_coach_key") || "") === COACH_KEY_HASH) return true;
+  return await sha256(localStorage.getItem("soulora_coach_token") || "") === COACH_PW_CHECK;
+}
+const roleReady = coachUnlocked().then(ok => {
+  isHost = !roomId && ok;
   if (isHost) document.body.classList.add("is-host");
   setupLobbyRole(); setupInstall();
 });
@@ -177,14 +190,20 @@ $("lbCam").onclick = $("cCam").onclick = () => hasTrack("video") ? setTrack("vid
 
 // Coach unlock inside the installed app: paste the coach key or the whole coach link
 $("btnCoach").onclick = async () => {
-  const raw = (prompt("Paste your coach link or coach key") || "").trim();
+  const wait = +(localStorage.getItem("soulora_pw_wait") || 0) - Date.now();
+  if (wait > 0) return toast(`Too many tries. Wait ${Math.ceil(wait / 1000)} s`);
+  const raw = (prompt("Coach password") || "").trim();
   if (!raw) return;
-  const m = raw.match(/[?&]k=([A-Za-z0-9_-]+)/), key = m ? m[1] : raw;
-  if (await sha256(key) === COACH_KEY_HASH) {
-    localStorage.setItem("soulora_coach_key", key);
-    toast("Coach mode unlocked");
-    setTimeout(() => location.replace(location.pathname), 600);
-  } else toast("That key is not correct");
+  toast("Checking…");
+  const m = raw.match(/[?&]k=([A-Za-z0-9_-]+)/);
+  const ok = async () => { localStorage.removeItem("soulora_pw_fails"); toast("Coach mode unlocked"); setTimeout(() => location.replace(location.pathname), 700); };
+  if (await sha256(m ? m[1] : raw) === COACH_KEY_HASH) { localStorage.setItem("soulora_coach_key", m ? m[1] : raw); return ok(); }
+  const token = await pwToken(raw.toLowerCase());
+  if (await sha256(token) === COACH_PW_CHECK) { localStorage.setItem("soulora_coach_token", token); return ok(); }
+  const fails = +(localStorage.getItem("soulora_pw_fails") || 0) + 1;
+  localStorage.setItem("soulora_pw_fails", fails);
+  if (fails >= 5) { localStorage.setItem("soulora_pw_wait", Date.now() + 60000 * 2 ** (fails - 5)); toast("Wrong password. Locked for a while."); }
+  else toast("Wrong password");
 };
 $("btnJoin").onclick = async () => {
   await roleReady;
