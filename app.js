@@ -12,7 +12,7 @@ const CONFIG = {
     location: "Khulna, Bangladesh · Online sessions",
     whatsapp: "+880 1717 222 077"
   },
-  googleClientId: "YOUR_CLIENT_ID.apps.googleusercontent.com",   // Google Cloud → Credentials (public by design)
+  googleClientId: "194800629316-at3086hounq1fli99ve2mj1b13tbddld.apps.googleusercontent.com",   // Google Cloud → Credentials (public by design)
   coachEmail: "",            // only this Google account may save recordings, e.g. "mithila@gmail.com"
   driveFolder: "Soulora Sessions",
   // STUN finds a direct path between phones. For strict mobile networks add a TURN server here
