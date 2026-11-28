@@ -104,7 +104,9 @@
       <label class="f-lbl" for="pin" id="pinLbl">Session PIN</label>
       <input id="pin" class="f-in pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
       <button id="btnJoin" class="btn-primary">Join</button>
+      <button id="btnSchedule" class="btn-ghost host-only">Schedule for later</button>
       <div id="lobbyStatus" class="lb-status"></div>
+      <div id="upcoming" class="host-only"></div>
       <button id="btnCoach" class="lb-link hidden">Coach login</button>
       <div class="lb-host hidden" id="hostExtras">
         <button id="btnGoogle" class="btn-row"><svg><use href="#i-rec"/></svg><span>Connect Google Drive for recordings</span></button>
@@ -196,6 +198,7 @@
   <div class="sh-head"><b>Invite people</b></div>
   <div class="inv-box">
     <div class="inv-row"><span>Link</span><b id="inviteLink"></b></div>
+    <div class="inv-row"><span>When</span><b id="inviteWhen"></b></div>
     <div class="inv-row"><span>PIN</span><b id="pinShow" class="pin-big"></b></div>
   </div>
   <div class="inv-note">For extra safety, send the link and the PIN in two separate messages.</div>
@@ -205,6 +208,23 @@
     <button id="btnCopyPin"><i class="ic gold"><svg><use href="#i-lock"/></svg></i>Copy PIN</button>
     <button id="btnShare"><i class="ic grey"><svg><use href="#i-share"/></svg></i>More</button>
   </div>
+  <button id="btnCal" class="btn-ghost cal-btn hidden"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>Add to Google Calendar</button>
+</div>
+
+<div id="schedSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b>Schedule a session</b><span>The link and PIN are made now. At the time, tap Start under Upcoming sessions.</span></div>
+  <label class="f-lbl" for="schedWhen">Date and time</label>
+  <input id="schedWhen" class="f-in" type="datetime-local">
+  <label class="f-lbl" for="schedWho">Client name (optional)</label>
+  <input id="schedWho" class="f-in" type="text" maxlength="30" placeholder="e.g. Anita">
+  <label class="f-lbl" for="schedDur">Duration</label>
+  <select id="schedDur" class="f-in"><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60" selected>1 hour</option><option value="90">1.5 hours</option><option value="120">2 hours</option><option value="180">3 hours</option></select>
+  <label class="f-lbl" for="schedEmail">Client email (optional, Google sends them the calendar invite)</label>
+  <input id="schedEmail" class="f-in" type="email" maxlength="80" placeholder="client@gmail.com" autocomplete="off">
+  <label class="f-lbl" for="schedPin">PIN</label>
+  <input id="schedPin" class="f-in pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6">
+  <button id="btnSchedCreate" class="btn-primary">Create link</button>
 </div>
 
 <div id="linkSheet" class="sheet hidden">

@@ -59,6 +59,37 @@ const isLocalTest = ["localhost", "127.0.0.1"].includes(location.hostname);
 if (isLocalTest && params.get("peerHost")) Object.assign(peerOpts, { host: params.get("peerHost"), port: +params.get("peerPort"), path: "/", secure: false }); // testing only
 
 let localStream = null, peer = null, myName = "", hostConn = null, myRoom = roomId, myId = "";
+let linkFp = params.get("h") || "", linkT = +params.get("t") || 0, myStartT = 0;
+
+// ---- Host signature: a private key that never leaves the coach's phone signs every session.
+// Invite links carry its fingerprint (&h=), so a fake "coach" who grabs the room is detected
+// before the client sends the PIN.
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4)), ch => ch.charCodeAt(0));
+const EC = { name: "ECDSA", namedCurve: "P-256" }, SIG = { name: "ECDSA", hash: "SHA-256" };
+let signKey = null;
+async function loadHostKey() {
+  if (signKey) return signKey;
+  let j = null; try { j = JSON.parse(localStorage.getItem("soulora_host_key") || "null"); } catch {}
+  if (!j) {
+    const kp = await crypto.subtle.generateKey(EC, true, ["sign", "verify"]);
+    j = { priv: await crypto.subtle.exportKey("jwk", kp.privateKey), pub: await crypto.subtle.exportKey("jwk", kp.publicKey) };
+    localStorage.setItem("soulora_host_key", JSON.stringify(j));
+  }
+  const priv = await crypto.subtle.importKey("jwk", j.priv, EC, false, ["sign"]);
+  const pubRaw = await crypto.subtle.exportKey("raw", await crypto.subtle.importKey("jwk", j.pub, EC, true, ["verify"]));
+  const fp = b64u((await crypto.subtle.digest("SHA-256", pubRaw)).slice(0, 16));
+  return signKey = { priv, pub: b64u(pubRaw), fp };
+}
+const nonce = () => b64u(crypto.getRandomValues(new Uint8Array(16)));
+async function verifyHost(m, gn) {
+  try {
+    const raw = unb64u(m.pub);
+    if (b64u((await crypto.subtle.digest("SHA-256", raw)).slice(0, 16)) !== linkFp) return false;
+    const key = await crypto.subtle.importKey("raw", raw, EC, false, ["verify"]);
+    return await crypto.subtle.verify(SIG, key, unb64u(m.sig), new TextEncoder().encode(`soulora-host:${roomId}:${gn}`));
+  } catch { return false; }
+}
 let sessionPin = "", badPins = 0, roomLocked = false, denied = false;
 let view = "speaker", pinned = null, activeSpeaker = null, facing = "user";
 const allowed = new Set();      // guest: peers the coach approved
@@ -140,6 +171,7 @@ $("myName").value = localStorage.getItem("soulora_name") || "";
 $("lbAvatar").textContent = initials($("myName").value);
 $("myName").oninput = () => $("lbAvatar").textContent = initials($("myName").value);
 function setupLobbyRole() {
+if (isHost) loadHostKey().then(renderUpcoming);
 if (isHost && !$("myName").value) { $("myName").value = c.name; $("lbAvatar").textContent = initials(c.name); }
 if (isHost) {
   $("lbTitle").textContent = "Start a session"; $("lbSub").textContent = "You are the host";
@@ -149,7 +181,7 @@ if (isHost) {
   $("pinLbl").textContent = "Session PIN · guests need this to join";
   $("cLeave").textContent = "End";
 } else {
-  $("lbTitle").textContent = "Join session"; $("lbSub").textContent = "with " + c.name;
+  $("lbTitle").textContent = "Join session"; $("lbSub").textContent = "with " + c.name + (linkT ? " · starts " + fmtWhen(linkT) : "");
   if (!roomId) { $("roomBox").classList.remove("hidden"); $("btnCoach").classList.remove("hidden"); }   // opened without an invite link
 }
 }
@@ -215,11 +247,62 @@ $("btnJoin").onclick = async () => {
   if (!isHost && !roomId) {
     const raw = $("roomCode").value.trim(), m = raw.match(/room=([a-z0-9]+)/i);
     roomId = (m ? m[1] : raw).toLowerCase();
+    linkFp = (raw.match(/[?&]h=([A-Za-z0-9_-]+)/) || [])[1] || ""; linkT = +((raw.match(/[?&]t=(\d+)/) || [])[1] || 0);
     if (!/^[a-z0-9]{6}$/.test(roomId)) { roomId = null; $("roomCode").focus(); $("lobbyStatus").textContent = "Please enter the 6 character room code or paste the invite link."; return; }
   }
   localStorage.setItem("soulora_name", myName);
   $("btnJoin").disabled = true; denied = false;
   isHost ? hostStart() : guestJoin();
+};
+
+// =====================================================================
+// SCHEDULED SESSIONS (coach): create link + PIN now, start at session time
+// =====================================================================
+const fmtWhen = t => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+const loadSched = () => { try { return JSON.parse(localStorage.getItem("soulora_sched") || "[]"); } catch { return []; } };
+const saveSched = list => localStorage.setItem("soulora_sched", JSON.stringify(list));
+function renderUpcoming() {
+  const box = $("upcoming"); if (!box || !isHost) return;
+  const now = Date.now() / 1000;
+  const list = loadSched().filter(s => s.t > now - 6 * 3600).sort((x, y) => x.t - y.t);
+  saveSched(list);
+  box.innerHTML = list.length ? `<div class="up-title">Upcoming sessions</div>` : "";
+  list.forEach(s => {
+    const d = document.createElement("div"); d.className = "up";
+    d.innerHTML = `<div class="up-when"></div><div class="up-who"></div>
+      <div class="row"><button class="up-start">Start</button><button>Share</button><button>Delete</button></div>`;
+    d.querySelector(".up-when").textContent = fmtWhen(s.t);
+    d.querySelector(".up-who").textContent = (s.who ? s.who + " · " : "") + "PIN " + s.pin + ` · ${s.dur || 60} min`;
+    const [st, sh, del] = d.querySelectorAll("button");
+    st.onclick = async () => {
+      myName = $("myName").value.trim() || c.name;
+      sessionPin = s.pin; $("pin").value = s.pin; $("btnJoin").disabled = true;
+      localStorage.setItem("soulora_name", myName);
+      hostStart(0, s.room, s.t);
+    };
+    sh.onclick = () => { setInvite({ room: s.room, pin: s.pin, t: s.t, fp: signKey?.fp }); openSheet("inviteSheet"); };
+    del.onclick = () => { if (confirm("Delete this scheduled session? Its link will stop working.")) { saveSched(loadSched().filter(x => x.room !== s.room)); renderUpcoming(); } };
+    box.appendChild(d);
+  });
+}
+$("btnSchedule").onclick = async () => {
+  await loadHostKey();
+  const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0);
+  const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  $("schedWhen").value = local; $("schedWho").value = ""; $("schedEmail").value = ""; $("schedDur").value = "60";
+  $("schedPin").value = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000);
+  openSheet("schedSheet");
+};
+$("btnSchedCreate").onclick = () => {
+  const t = Math.round(new Date($("schedWhen").value).getTime() / 1000), pin = $("schedPin").value.trim();
+  if (!t) return toast("Please pick a date and time");
+  if (!/^\d{4,6}$/.test(pin)) return toast("PIN must be 4 to 6 digits");
+  const email = $("schedEmail").value.trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Please check the client email");
+  const s = { room: newRoom(), pin, t, who: $("schedWho").value.trim().slice(0, 30), dur: +$("schedDur").value || 60, email };
+  saveSched([...loadSched(), s]); renderUpcoming();
+  setInvite({ ...s, fp: signKey.fp }); openSheet("inviteSheet");
+  toast("Scheduled ✓ Send the invite now");
 };
 
 // ---------------- state sync (mic / camera of everyone) ----------------
@@ -236,13 +319,20 @@ function applyState(id) {
 }
 
 // ---------------- PeerJS: coach (host) ----------------
-function hostStart(tries = 0) {
-  myRoom = Math.random().toString(36).slice(2, 8);
+const newRoom = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join("");
+async function hostStart(tries = 0, fixedRoom = null, t = 0) {
+  await loadHostKey();
+  myRoom = fixedRoom || newRoom(); myStartT = t;
   $("lobbyStatus").textContent = "Opening your session room…";
   peer = new Peer(PREFIX + myRoom, peerOpts);
   peer.on("open", id => { myId = id; enterRoom(); });
   peer.on("error", e => {
-    if (e.type === "unavailable-id" && tries < 3) { peer.destroy(); return hostStart(tries + 1); }
+    if (e.type === "unavailable-id") {
+      peer.destroy();
+      if (!fixedRoom && tries < 3) return hostStart(tries + 1);
+      $("lobbyStatus").textContent = "This room is busy. It may be open on another device, or someone took it. Delete it and schedule a new link.";
+      $("btnJoin").disabled = false; return;
+    }
     netError(e);
   });
   peer.on("connection", conn => {
@@ -251,6 +341,11 @@ function hostStart(tries = 0) {
     conn.on("data", d => {
       if (approved) {
         if (d?.t === "state") { const s = { mic: !!d.mic, cam: !!d.cam }; states.set(conn.peer, s); applyState(conn.peer); broadcast({ t: "state", id: conn.peer, ...s }, conn.peer); }
+        return;
+      }
+      if (d?.t === "hello1" && typeof d.gn === "string" && d.gn.length < 64) {   // prove we are the real coach
+        crypto.subtle.sign(SIG, signKey.priv, new TextEncoder().encode(`soulora-host:${myRoom}:${d.gn}`))
+          .then(sig => conn.open && conn.send({ t: "id", pub: signKey.pub, sig: b64u(sig) }));
         return;
       }
       if (d?.t !== "hello") return;
@@ -301,7 +396,7 @@ function guestJoin() {
   peer.on("call", gatedAnswer);
   peer.on("error", e => {
     if (e.type === "peer-unavailable" && !hostConn?.open) {
-      $("lobbyStatus").textContent = "Waiting for the coach to start the session…";
+      $("lobbyStatus").textContent = linkT ? `The session starts ${fmtWhen(linkT)}. Waiting for the coach…` : "Waiting for the coach to start the session…";
       setTimeout(connectToHost, 5000);
     } else netError(e);
   });
@@ -312,8 +407,17 @@ function connectToHost() {
   const hostId = PREFIX + roomId;
   allowed.add(hostId);
   hostConn = peer.connect(hostId, { reliable: true });          // no name / PIN in server visible metadata
-  hostConn.on("open", () => hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }));
-  hostConn.on("data", onHostData);
+  const gn = nonce();
+  hostConn.on("open", () => linkFp ? hostConn.send({ t: "hello1", gn }) : hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }));
+  hostConn.on("data", async m => {
+    if (m?.t === "id") {
+      if (await verifyHost(m, gn)) hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() });
+      else { denied = true; peer.destroy(); $("btnJoin").disabled = false;
+        $("lobbyStatus").textContent = "⚠ This is not the real coach. Your PIN was not sent. Please contact your coach."; }
+      return;
+    }
+    onHostData(m);
+  });
   hostConn.on("close", () => { if (!leaving && !denied && entered) ended("The session has ended"); });
 }
 function onHostData(m) {
@@ -532,7 +636,7 @@ function renderPeople() {
 }
 
 // ---------------- sheets ----------------
-const SHEETS = ["soundSheet", "peopleSheet", "moreSheet", "inviteSheet", "linkSheet"];
+const SHEETS = ["soundSheet", "peopleSheet", "moreSheet", "inviteSheet", "linkSheet", "schedSheet"];
 const sheetOpen = () => SHEETS.some(s => !$(s).classList.contains("hidden"));
 function openSheet(id) { closeSheets(); $("sheetBg").classList.remove("hidden"); $(id).classList.remove("hidden"); $("room").classList.remove("immersive"); clearTimeout(hideTimer); }
 function closeSheets() { SHEETS.forEach(s => $(s).classList.add("hidden")); $("sheetBg").classList.add("hidden"); if (entered) wakeBars(); }
@@ -554,12 +658,34 @@ $("btnStopAll").onclick = () => playForAll("stopAll");
 function paintSoundButtons() { document.querySelectorAll(".snd.tog").forEach(b => b.classList.toggle("active", !!Sound.state[b.dataset.k])); }
 
 // Invite
-function inviteUrl() { return `${location.origin}${location.pathname}?room=${myRoom}`; }
-function setInvite() { $("inviteLink").textContent = inviteUrl(); $("pinShow").textContent = sessionPin; }
-const inviteMsg = () => `🪷 You are invited to a Soulora healing session with ${c.name}.\nJoin here: ${inviteUrl()}\nSession PIN: ${sessionPin}\nPlease use headphones and find a quiet, comfortable place.\nNo app needed, it opens in your browser.`;
+let inv = {};
+function inviteUrl() { return `${location.origin}${location.pathname}?room=${inv.room}&h=${inv.fp}` + (inv.t ? `&t=${inv.t}` : ""); }
+function setInvite(x) {
+  inv = x || { room: myRoom, pin: sessionPin, t: myStartT, fp: signKey?.fp };
+  $("inviteLink").textContent = inviteUrl(); $("pinShow").textContent = inv.pin;
+  $("inviteWhen").textContent = inv.t ? fmtWhen(inv.t) : "Now";
+  $("btnCal").classList.toggle("hidden", !inv.t);
+}
+// Google Calendar: opens a pre filled event (no extra Google permission needed).
+// Adding the client's email makes Google send them the invite with the link.
+function calendarUrl(x = inv) {
+  const z = t => new Date(t * 1000).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const q = new URLSearchParams({
+    action: "TEMPLATE",
+    text: `Soulora session${x.who ? " with " + x.who : ""} · ${c.name}`,
+    dates: `${z(x.t)}/${z(x.t + (x.dur || 60) * 60)}`,
+    details: inviteMsg(),
+    location: inviteUrl()
+  });
+  if (x.email) q.set("add", x.email);
+  return "https://calendar.google.com/calendar/render?" + q.toString();
+}
+const inviteMsg = () => `🪷 You are invited to a Soulora healing session with ${c.name}.\n` + (inv.t ? `When: ${fmtWhen(inv.t)}\n` : "") +
+  `Join here: ${inviteUrl()}\nSession PIN: ${inv.pin}\nPlease use headphones and find a quiet, comfortable place.\nNo app needed, it opens in your browser.`;
 $("btnCopy").onclick = async () => { await navigator.clipboard.writeText(inviteUrl()); toast("Link copied"); };
-$("btnCopyPin").onclick = async () => { await navigator.clipboard.writeText(sessionPin); toast("PIN copied"); };
+$("btnCopyPin").onclick = async () => { await navigator.clipboard.writeText(inv.pin); toast("PIN copied"); };
 $("btnWa").onclick = () => open("https://wa.me/?text=" + encodeURIComponent(inviteMsg()), "_blank");
+$("btnCal").onclick = () => open(calendarUrl(), "_blank", "noopener");
 $("btnShare").onclick = () => navigator.share ? navigator.share({ title: "Soulora session", text: inviteMsg() }) : $("btnCopy").onclick();
 
 // ---------------- leave / end ----------------
