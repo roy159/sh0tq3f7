@@ -289,7 +289,7 @@ $("btnSchedule").onclick = async () => {
   await loadHostKey();
   const d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0);
   const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  $("schedWhen").value = local; $("schedWho").value = ""; $("schedEmail").value = ""; $("schedDur").value = "60";
+  $("schedWhen").value = local; $("schedWho").value = ""; $("schedDur").value = "60";
   $("schedPin").value = String(1000 + crypto.getRandomValues(new Uint16Array(1))[0] % 9000);
   openSheet("schedSheet");
 };
@@ -297,9 +297,7 @@ $("btnSchedCreate").onclick = () => {
   const t = Math.round(new Date($("schedWhen").value).getTime() / 1000), pin = $("schedPin").value.trim();
   if (!t) return toast("Please pick a date and time");
   if (!/^\d{4,6}$/.test(pin)) return toast("PIN must be 4 to 6 digits");
-  const email = $("schedEmail").value.trim();
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return toast("Please check the client email");
-  const s = { room: newRoom(), pin, t, who: $("schedWho").value.trim().slice(0, 30), dur: +$("schedDur").value || 60, email };
+  const s = { room: newRoom(), pin, t, who: $("schedWho").value.trim().slice(0, 30), dur: +$("schedDur").value || 60 };
   saveSched([...loadSched(), s]); renderUpcoming();
   setInvite({ ...s, fp: signKey.fp }); openSheet("inviteSheet");
   toast("Scheduled ✓ Send the invite now");
@@ -667,7 +665,6 @@ function setInvite(x) {
   $("btnCal").classList.toggle("hidden", !inv.t);
 }
 // Google Calendar: opens a pre filled event (no extra Google permission needed).
-// Adding the client's email makes Google send them the invite with the link.
 function calendarUrl(x = inv) {
   const z = t => new Date(t * 1000).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const q = new URLSearchParams({
@@ -677,7 +674,6 @@ function calendarUrl(x = inv) {
     details: inviteMsg(),
     location: inviteUrl()
   });
-  if (x.email) q.set("add", x.email);
   return "https://calendar.google.com/calendar/render?" + q.toString();
 }
 const inviteMsg = () => `🪷 You are invited to a Soulora healing session with ${c.name}.\n` + (inv.t ? `When: ${fmtWhen(inv.t)}\n` : "") +
