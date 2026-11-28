@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1633">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.ip.sb https://www.googleapis.com https://accounts.google.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -40,6 +40,9 @@
   <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></symbol>
   <symbol id="i-wa" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.82 14.09c-.25.69-1.44 1.32-2 1.37-.51.05-.99.24-3.33-.69-2.81-1.11-4.6-3.99-4.74-4.17-.14-.19-1.13-1.5-1.13-2.87s.72-2.04.97-2.32c.25-.28.55-.35.74-.35h.53c.17 0 .4-.06.62.48.25.6.85 2.06.92 2.21.07.15.12.33.02.52-.1.19-.15.31-.29.47-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.36 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.15.19-.29.39-.24.65-.15.27.1 1.7.8 1.99.95.29.15.48.22.55.34.08.12.08.69-.17 1.38z"/></symbol>
+  <symbol id="i-pip" viewBox="0 0 24 24"><path d="M19 11h-8v6h8v-6zm4 8V4.98C23 3.88 22.1 3 21 3H3c-1.1 0-2 .88-2 1.98V19c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2zm-2 .02H3V4.97h18v14.05z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  <symbol id="i-loc" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
 </svg>
 
@@ -79,6 +82,18 @@
   <button id="btnSkip" class="skip">Skip ›</button>
 </section>
 
+<!-- ============ RESUME (app was closed or reloaded during a session) ============ -->
+<section id="resumeScr" class="screen">
+  <div class="intro-inner">
+    <img src="logo.png" alt="" class="intro-logo small">
+    <div class="welcome">Your session is still open</div>
+    <p class="muted center" id="resumeText">Tap to go back in. Your camera and microphone will reconnect.</p>
+    <button id="btnResume" class="enter" style="opacity:1;animation:none">Rejoin session <span>✦</span></button>
+    <div class="muted center" id="resumeStatus" style="margin-top:14px;min-height:1em;font-size:13px"></div>
+    <button id="btnResumeLeave" class="ghost-btn">Leave the session</button>
+  </div>
+</section>
+
 <!-- ============ 3. LOBBY (Zoom style preview) ============ -->
 <section id="lobby" class="screen z">
   <div class="lb">
@@ -94,6 +109,13 @@
         <button class="round" id="lbCam" aria-label="Camera"><svg><use href="#i-cam"/></svg></button>
       </div>
     </div>
+    <div id="waitCard" class="wait hidden">
+      <div class="wait-dot"></div>
+      <div class="wait-title">You are in the waiting room</div>
+      <div class="wait-sub" id="waitSub">The coach will start the session soon. You will join automatically.</div>
+      <button id="btnWaitSound" class="btn-ghost">Play calming sound while waiting</button>
+      <button id="btnWaitLeave" class="btn-ghost">Leave</button>
+    </div>
     <div class="lb-form">
       <div id="roomBox" class="hidden">
         <label class="f-lbl" for="roomCode">Room code or invite link</label>
@@ -104,6 +126,7 @@
       <label class="f-lbl" for="pin" id="pinLbl">Session PIN</label>
       <input id="pin" class="f-in pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
       <button id="btnJoin" class="btn-primary">Join</button>
+      <div id="locNote" class="lb-note hidden"><svg><use href="#i-loc"/></svg><span>The coach can see your approximate city, based on your internet connection. Nobody else can.</span></div>
       <button id="btnSchedule" class="btn-ghost host-only">Schedule for later</button>
       <div id="lobbyStatus" class="lb-status"></div>
       <div id="upcoming" class="host-only"></div>
@@ -120,6 +143,7 @@
 <section id="room" class="screen z">
   <header class="tb" id="topBar">
     <button class="tb-btn" id="cFlip" aria-label="Switch camera"><svg><use href="#i-flip"/></svg></button>
+    <button class="tb-btn" id="cPip" aria-label="Minimise"><svg><use href="#i-pip"/></svg></button>
     <div class="tb-mid">
       <div class="tb-name"><svg class="lock"><use href="#i-lock"/></svg>Soulora</div>
       <div class="tb-time" id="roomTimer">00:00</div>
@@ -129,6 +153,7 @@
   <div class="pills" id="pills">
     <div id="recBadge" class="pill-rec hidden"><span class="dot"></span>Recording</div>
     <div id="netBadge" class="pill-warn hidden">Offline · saving on phone</div>
+    <div id="reconBadge" class="pill-warn hidden">Reconnecting to the coach…</div>
     <button id="authBar" class="pill-warn hidden">Tap to keep saving to Drive</button>
   </div>
 
@@ -209,6 +234,24 @@
     <button id="btnShare"><i class="ic grey"><svg><use href="#i-share"/></svg></i>More</button>
   </div>
   <button id="btnCal" class="btn-ghost cal-btn hidden"><svg viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V9h14v11zM7 11h5v5H7z"/></svg>Add to Google Calendar</button>
+</div>
+
+<div id="guestSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b id="gsName"></b><span id="gsLoc"></span></div>
+  <div class="list">
+    <button class="li" id="gsRename"><i class="ic grey"><svg><use href="#i-edit"/></svg></i><div><b>Rename</b><span>Change how this person's name shows</span></div></button>
+    <button class="li" id="gsMic"><i class="ic red"><svg><use href="#i-mic-off"/></svg></i><div><b id="gsMicTxt">Mute</b><span id="gsMicSub">Turn their microphone off</span></div></button>
+    <button class="li" id="gsCam"><i class="ic red"><svg><use href="#i-cam-off"/></svg></i><div><b id="gsCamTxt">Stop video</b><span id="gsCamSub">Turn their camera off</span></div></button>
+    <button class="li" id="gsKick"><i class="ic red"><svg><use href="#i-close"/></svg></i><div><b>Remove from session</b><span>They leave the session at once</span></div></button>
+  </div>
+</div>
+
+<div id="askSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b id="askTitle"></b><span id="askSub"></span></div>
+  <button id="askYes" class="btn-primary"></button>
+  <button id="askNo" class="btn-ghost">Not now</button>
 </div>
 
 <div id="schedSheet" class="sheet hidden">
