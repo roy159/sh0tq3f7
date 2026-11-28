@@ -137,7 +137,7 @@ if (isHost) {
   $("cLeave").textContent = "End";
 } else {
   $("lbTitle").textContent = "Join session"; $("lbSub").textContent = "with " + c.name;
-  if (!roomId) $("roomBox").classList.remove("hidden");     // opened without an invite link
+  if (!roomId) { $("roomBox").classList.remove("hidden"); $("btnCoach").classList.remove("hidden"); }   // opened without an invite link
 }
 }
 
@@ -175,6 +175,17 @@ function paintMedia() {
 $("lbMic").onclick = $("cMic").onclick = () => hasTrack("audio") ? setTrack("audio", !trackOn("audio")) : toast("No microphone permission");
 $("lbCam").onclick = $("cCam").onclick = () => hasTrack("video") ? setTrack("video", !trackOn("video")) : toast("No camera permission");
 
+// Coach unlock inside the installed app: paste the coach key or the whole coach link
+$("btnCoach").onclick = async () => {
+  const raw = (prompt("Paste your coach link or coach key") || "").trim();
+  if (!raw) return;
+  const m = raw.match(/[?&]k=([A-Za-z0-9_-]+)/), key = m ? m[1] : raw;
+  if (await sha256(key) === COACH_KEY_HASH) {
+    localStorage.setItem("soulora_coach_key", key);
+    toast("Coach mode unlocked");
+    setTimeout(() => location.replace(location.pathname), 600);
+  } else toast("That key is not correct");
+};
 $("btnJoin").onclick = async () => {
   await roleReady;
   myName = $("myName").value.trim();

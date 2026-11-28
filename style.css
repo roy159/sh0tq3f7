@@ -233,3 +233,5 @@ input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 8px; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 #strip .host-tag, .tile.pip .host-tag { display: none; }
 body.has-install .lb { padding-top: calc(84px + env(safe-area-inset-top)); }
+
+.lb-link { display: block; margin: 18px auto 0; background: none; border: none; color: var(--z-mut); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
