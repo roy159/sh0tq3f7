@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1633">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://www.googleapis.com https://accounts.google.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Soulora · Mithila Roy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Great+Vibes&family=Cormorant:ital,wght@1,500&family=Montserrat:wght@300;400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ ICON SET (Material style) ============ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z"/></symbol>
+  <symbol id="i-mic-off" viewBox="0 0 24 24"><path d="M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z"/></symbol>
+  <symbol id="i-cam-off" viewBox="0 0 24 24"><path d="M21 6.5l-4 4V7c0-.55-.45-1-1-1H9.82L21 17.18V6.5zM3.27 2L2 3.27 4.73 6H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.21 0 .39-.08.54-.18L19.73 21 21 19.73 3.27 2z"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></symbol>
+  <symbol id="i-spa" viewBox="0 0 24 24"><path d="M15.49 9.63c-.18-2.79-1.31-5.51-3.43-7.63-2.14 2.14-3.32 4.86-3.55 7.63 1.28.68 2.46 1.56 3.49 2.63 1.03-1.06 2.21-1.94 3.49-2.63zM12 15.45C9.85 12.17 6.18 10 2 10c0 5.32 3.36 9.82 8.03 11.49.63.23 1.29.4 1.97.51.68-.12 1.33-.29 1.97-.51C18.64 19.82 22 15.32 22 10c-4.18 0-7.85 2.17-10 5.45z"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 5h-3.17L15 3H9L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-5 11.5V14H9v2.5L5.5 13 9 9.5V12h6V9.5l3.5 3.5-3.5 3.5z"/></symbol>
+  <symbol id="i-rec" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm0-13a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4 14H8V8h8v8z"/></symbol>
+  <symbol id="i-invite" viewBox="0 0 24 24"><path d="M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M3 5v14h18V5H3zm16 12H5V7h14v10zM6 15h4v1H6z" /></symbol>
+  <symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2zm5.82 14.09c-.25.69-1.44 1.32-2 1.37-.51.05-.99.24-3.33-.69-2.81-1.11-4.6-3.99-4.74-4.17-.14-.19-1.13-1.5-1.13-2.87s.72-2.04.97-2.32c.25-.28.55-.35.74-.35h.53c.17 0 .4-.06.62.48.25.6.85 2.06.92 2.21.07.15.12.33.02.52-.1.19-.15.31-.29.47-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.36 1.46.29.15.46.12.63-.07.17-.19.73-.85.92-1.15.19-.29.39-.24.65-.15.27.1 1.7.8 1.99.95.29.15.48.22.55.34.08.12.08.69-.17 1.38z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+</svg>
+
+<canvas id="dust"></canvas>
+
+<!-- One tap install (Android) / 2 step hint (iPhone). Hidden once installed. -->
+<div id="installBar" class="install-bar hidden">
+  <img src="icon-192.png" alt="">
+  <div class="install-txt"><b>Soulora app</b><span id="installHint">Free · no Play Store needed</span></div>
+  <button id="btnInstall">Install</button>
+  <button id="btnInstallX" class="x" aria-label="Close">✕</button>
+</div>
+
+<!-- ============ 1. TEMPLE INTRO ============ -->
+<section id="intro" class="screen active">
+  <div class="intro-inner">
+    <img src="logo.png" alt="Soulora" class="intro-logo">
+    <div class="fade d1 welcome">Welcome to a sacred space</div>
+    <div class="coach fade d2">
+      <div class="coach-name" id="coachName"></div>
+      <div class="rule"><span id="coachTitle"></span></div>
+      <p id="coachAbout"></p>
+      <div class="coach-meta" id="coachMeta"></div>
+    </div>
+    <div class="fade d3 prep">For the deepest experience, sit or lie down comfortably, wear headphones and keep your phone on silent.</div>
+    <button id="btnEnter" class="enter fade d4">Tap to enter <span>✦</span></button>
+  </div>
+</section>
+
+<!-- ============ 2. BREATH ============ -->
+<section id="breath" class="screen">
+  <div class="breath-wrap">
+    <div class="breath-ring"><div class="breath-core"></div></div>
+    <div id="breathText" class="breath-text">Breathe in…</div>
+    <div class="breath-sub">Let the sound of the bell carry you inward</div>
+  </div>
+  <button id="btnSkip" class="skip">Skip ›</button>
+</section>
+
+<!-- ============ 3. LOBBY (Zoom style preview) ============ -->
+<section id="lobby" class="screen z">
+  <div class="lb">
+    <div class="lb-top">
+      <img src="icon-192.png" alt="" class="lb-icon">
+      <div><div class="lb-title" id="lbTitle">Join session</div><div class="lb-sub" id="lbSub">with Mithila Roy</div></div>
+    </div>
+    <div class="lb-preview">
+      <video id="selfPreview" autoplay muted playsinline></video>
+      <div class="lb-off hidden" id="previewOff"><div class="av-circle" id="lbAvatar">?</div><span>Camera is off</span></div>
+      <div class="lb-toggles">
+        <button class="round" id="lbMic" aria-label="Microphone"><svg><use href="#i-mic"/></svg></button>
+        <button class="round" id="lbCam" aria-label="Camera"><svg><use href="#i-cam"/></svg></button>
+      </div>
+    </div>
+    <div class="lb-form">
+      <div id="roomBox" class="hidden">
+        <label class="f-lbl" for="roomCode">Room code or invite link</label>
+        <input id="roomCode" class="f-in" type="text" maxlength="200" placeholder="e.g. 9wuykj" autocomplete="off" autocapitalize="off">
+      </div>
+      <label class="f-lbl" for="myName">Your name</label>
+      <input id="myName" class="f-in" type="text" maxlength="30" placeholder="Enter your name" autocomplete="name">
+      <label class="f-lbl" for="pin" id="pinLbl">Session PIN</label>
+      <input id="pin" class="f-in pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="••••" autocomplete="off">
+      <button id="btnJoin" class="btn-primary">Join</button>
+      <div id="lobbyStatus" class="lb-status"></div>
+      <div class="lb-host hidden" id="hostExtras">
+        <button id="btnGoogle" class="btn-row"><svg><use href="#i-rec"/></svg><span>Connect Google Drive for recordings</span></button>
+        <div id="pending"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 4. MEETING ROOM ============ -->
+<section id="room" class="screen z">
+  <header class="tb" id="topBar">
+    <button class="tb-btn" id="cFlip" aria-label="Switch camera"><svg><use href="#i-flip"/></svg></button>
+    <div class="tb-mid">
+      <div class="tb-name"><svg class="lock"><use href="#i-lock"/></svg>Soulora</div>
+      <div class="tb-time" id="roomTimer">00:00</div>
+    </div>
+    <button class="tb-end" id="cLeave">Leave</button>
+  </header>
+  <div class="pills" id="pills">
+    <div id="recBadge" class="pill-rec hidden"><span class="dot"></span>Recording</div>
+    <div id="netBadge" class="pill-warn hidden">Offline · saving on phone</div>
+    <button id="authBar" class="pill-warn hidden">Tap to keep saving to Drive</button>
+  </div>
+
+  <main id="stage" class="speaker">
+    <div id="strip"></div>
+    <div id="main"></div>
+  </main>
+  <div id="recStats" class="rec-stats hidden"></div>
+
+  <nav class="bb" id="bottomBar">
+    <button class="bb-btn" id="cMic"><svg><use href="#i-mic"/></svg><span>Mute</span></button>
+    <button class="bb-btn" id="cCam"><svg><use href="#i-cam"/></svg><span>Stop Video</span></button>
+    <button class="bb-btn host-only" id="cSound"><svg><use href="#i-spa"/></svg><span>Sounds</span></button>
+    <button class="bb-btn" id="cPeople"><svg><use href="#i-people"/></svg><span>Participants</span><b class="badge" id="peopleCount">1</b></button>
+    <button class="bb-btn" id="cMore"><svg><use href="#i-more"/></svg><span>More</span></button>
+  </nav>
+</section>
+
+<!-- ============ 5. GOODBYE ============ -->
+<section id="bye" class="screen">
+  <div class="intro-inner">
+    <img src="logo.png" alt="" class="intro-logo small">
+    <div class="welcome" id="byeTitle">Thank you for being here</div>
+    <p class="muted center" id="byeText">Take a few slow breaths before you open your eyes and return. Carry this calm with you.</p>
+    <div class="coach-meta center" id="byeMeta"></div>
+    <button class="ghost-btn" id="btnRestart">Return to the beginning</button>
+  </div>
+</section>
+
+<!-- ============ SHEETS (Zoom style) ============ -->
+<div id="sheetBg" class="sheet-bg hidden"></div>
+
+<div id="soundSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b>Healing sounds</b><span>Plays on everyone's device</span></div>
+  <div class="list">
+    <button class="li snd" data-a="bowl"><i class="ic gold"><svg><use href="#i-bell"/></svg></i><div><b>Singing bowl</b><span>Single strike, 196 Hz</span></div><em><svg><use href="#i-play"/></svg></em></button>
+    <button class="li snd" data-a="deepBowl"><i class="ic gold"><svg><use href="#i-bell"/></svg></i><div><b>Deep bowl</b><span>Low grounding tone, 110 Hz</span></div><em><svg><use href="#i-play"/></svg></em></button>
+    <button class="li snd" data-a="bell3"><i class="ic gold"><svg><use href="#i-bell"/></svg></i><div><b>Temple bell</b><span>Three strikes</span></div><em><svg><use href="#i-play"/></svg></em></button>
+    <div class="li-sep"></div>
+    <button class="li snd tog" data-on="ambientOn" data-off="ambientOff" data-k="ambient"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Healing ambience</b><span>Om drone with bowls</span></div><em class="sw"></em></button>
+    <button class="li snd tog" data-on="droneOn" data-off="droneOff" data-k="drone"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Om drone</b><span>136.1 Hz</span></div><em class="sw"></em></button>
+    <button class="li snd tog" data-on="binOn" data-off="binOff" data-k="binaural"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Theta waves</b><span>Binaural 6 Hz · headphones</span></div><em class="sw"></em></button>
+  </div>
+  <button class="btn-ghost" id="btnStopAll">Stop all sounds</button>
+</div>
+
+<div id="peopleSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b>Participants (<span id="peopleCount2">1</span>)</b></div>
+  <div class="list" id="peopleList"></div>
+  <button class="btn-primary host-only" id="btnInvite2">Invite</button>
+</div>
+
+<div id="moreSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="list">
+    <button class="li host-only" id="mInvite"><i class="ic blue"><svg><use href="#i-invite"/></svg></i><div><b>Invite</b><span>Link and PIN</span></div></button>
+    <button class="li host-only" id="mRec"><i class="ic red"><svg><use href="#i-rec"/></svg></i><div><b id="mRecTxt">Record to Google Drive</b><span id="mRecSub">Saves on phone too, if internet drops</span></div></button>
+    <button class="li" id="mView"><i class="ic grey"><svg><use href="#i-grid"/></svg></i><div><b id="mViewTxt">Switch to Gallery View</b><span>See everyone equally</span></div></button>
+    <div class="li static"><i class="ic grey"><svg><use href="#i-vol"/></svg></i><div style="flex:1"><b>Healing sound volume</b><input type="range" id="vol" min="0" max="1" step="0.05" value="0.8"></div></div>
+  </div>
+</div>
+
+<div id="inviteSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b>Invite people</b></div>
+  <div class="inv-box">
+    <div class="inv-row"><span>Link</span><b id="inviteLink"></b></div>
+    <div class="inv-row"><span>PIN</span><b id="pinShow" class="pin-big"></b></div>
+  </div>
+  <div class="inv-note">For extra safety, send the link and the PIN in two separate messages.</div>
+  <div class="inv-actions">
+    <button id="btnWa"><i class="ic green"><svg><use href="#i-wa"/></svg></i>WhatsApp</button>
+    <button id="btnCopy"><i class="ic blue"><svg><use href="#i-copy"/></svg></i>Copy link</button>
+    <button id="btnCopyPin"><i class="ic gold"><svg><use href="#i-lock"/></svg></i>Copy PIN</button>
+    <button id="btnShare"><i class="ic grey"><svg><use href="#i-share"/></svg></i>More</button>
+  </div>
+</div>
+
+<div id="linkSheet" class="sheet hidden">
+  <div class="grab"></div>
+  <div class="sh-head"><b>Recording saved to Drive ✓</b><span>Anyone with this link can watch it</span></div>
+  <a class="inv-box link" id="recLink" target="_blank" rel="noopener"></a>
+  <div class="inv-actions">
+    <button id="btnWaRec"><i class="ic green"><svg><use href="#i-wa"/></svg></i>WhatsApp</button>
+    <button id="btnCopyRec"><i class="ic blue"><svg><use href="#i-copy"/></svg></i>Copy link</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="peerjs.min.js"></script>
+<script src="sounds.js"></script>
+<script src="drive.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

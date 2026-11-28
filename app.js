@@ -1,0 +1,704 @@
+// =====================================================================
+// SOULORA · settings you may edit
+// =====================================================================
+const CONFIG = {
+  coach: {
+    name: "Mithila Roy",
+    title: "Past Life Regression Coach",
+    about: [
+      "Mithila gently guides you into deep relaxation, where the busy mind becomes quiet and inner memories, feelings and insights can surface on their own.",
+      "Each session is a safe and loving space to heal, find balance and grow."
+    ],
+    location: "Khulna, Bangladesh · Online sessions",
+    whatsapp: "+880 1717 222 077"
+  },
+  googleClientId: "YOUR_CLIENT_ID.apps.googleusercontent.com",   // Google Cloud → Credentials (public by design)
+  coachEmail: "",            // only this Google account may save recordings, e.g. "mithila@gmail.com"
+  driveFolder: "Soulora Sessions",
+  // STUN finds a direct path between phones. For strict mobile networks add a TURN server here
+  // (free tier: metered.ca → "Open Relay"), e.g. { urls: "turn:...", username: "...", credential: "..." }
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" }
+  ]
+};
+
+if (window.top !== window.self) { document.documentElement.innerHTML = ""; throw new Error("Soulora cannot run inside another site"); }
+// =====================================================================
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+let roomId = params.get("room");
+
+// ---- Coach lock: only a device that opened the secret coach link can host or record ----
+// The code holds only a SHA-256 fingerprint of the key, never the key itself.
+const COACH_KEY_HASH = "aa9d3b8d364619c61eac17f438d01bfbb8ca3fea5cb1d8ae7c0f42e33fa3e969";
+if (params.get("k")) { localStorage.setItem("soulora_coach_key", params.get("k")); history.replaceState(null, "", location.pathname + (roomId ? "?room=" + roomId : "")); }
+let isHost = false;
+async function sha256(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
+const roleReady = sha256(localStorage.getItem("soulora_coach_key") || "").then(h => {
+  isHost = !roomId && h === COACH_KEY_HASH;
+  if (isHost) document.body.classList.add("is-host");
+  setupLobbyRole(); setupInstall();
+});
+const PREFIX = "soulora-room-";
+const peerOpts = { config: { iceServers: CONFIG.iceServers }, debug: 1 };
+const isLocalTest = ["localhost", "127.0.0.1"].includes(location.hostname);
+if (isLocalTest && params.get("peerHost")) Object.assign(peerOpts, { host: params.get("peerHost"), port: +params.get("peerPort"), path: "/", secure: false }); // testing only
+
+let localStream = null, peer = null, myName = "", hostConn = null, myRoom = roomId, myId = "";
+let sessionPin = "", badPins = 0, roomLocked = false, denied = false;
+let view = "speaker", pinned = null, activeSpeaker = null, facing = "user";
+const allowed = new Set();      // guest: peers the coach approved
+const conns = new Map();        // host: guestId → DataConnection
+const calls = new Map();        // peerId → MediaConnection
+const names = new Map();        // peerId → name
+const states = new Map();       // peerId → { mic, cam }
+const tiles = new Map();        // "me" | peerId → { el, video, stream, name }
+const hostKey = () => isHost ? "me" : PREFIX + roomId;
+const keyOf = id => id === myId ? "me" : id;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const initials = n => (n || "?").trim().split(/\s+/).map(w => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+const setIcon = (btn, icon) => btn.querySelector("use").setAttribute("href", "#" + icon);
+
+// ---------------- coach text ----------------
+const c = CONFIG.coach;
+$("coachName").textContent = c.name;
+$("coachTitle").textContent = c.title;
+$("coachAbout").innerHTML = c.about.map(p => `<span>${p}</span>`).join("<br><br>");
+const wa = c.whatsapp.replace(/\D/g, "");
+const metaHtml = `📍 ${c.location}<br>💬 <a href="https://wa.me/${wa}" target="_blank" rel="noopener">${c.whatsapp} (WhatsApp)</a>`;
+$("coachMeta").innerHTML = metaHtml; $("byeMeta").innerHTML = metaHtml;
+
+// ---------------- screens + toast ----------------
+function show(id) {
+  document.querySelectorAll(".screen.active").forEach(s => { s.classList.remove("show"); setTimeout(() => s.classList.remove("active"), 50); });
+  const el = $(id);
+  setTimeout(() => { el.classList.add("active"); requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show"))); }, 60);
+  $("dust").style.display = (id === "lobby" || id === "room") ? "none" : "";
+}
+requestAnimationFrame(() => $("intro").classList.add("show"));
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 3000); }
+
+// ---------------- gold dust (intro only) ----------------
+(() => {
+  const cv = $("dust"), g = cv.getContext("2d"); let W, H; const P = [];
+  const size = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; };
+  size(); addEventListener("resize", size);
+  for (let i = 0; i < 70; i++) P.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + .3, s: Math.random() * .00025 + .00008, p: Math.random() * 6.3 });
+  (function draw(t) {
+    if (cv.style.display !== "none") {
+      g.clearRect(0, 0, W, H);
+      for (const d of P) {
+        d.y -= d.s; if (d.y < -0.02) { d.y = 1.02; d.x = Math.random(); }
+        const a = .25 + .55 * (0.5 + 0.5 * Math.sin(t / 900 + d.p));
+        g.beginPath(); g.arc(d.x * W + Math.sin(t / 4000 + d.p) * 12, d.y * H, d.r * devicePixelRatio, 0, 7);
+        g.fillStyle = `rgba(243,220,147,${a})`; g.shadowColor = "#f3dc93"; g.shadowBlur = 8; g.fill();
+      }
+    }
+    requestAnimationFrame(draw);
+  })(0);
+})();
+
+// ---------------- temple entry ----------------
+let breathTimer = null;
+$("btnEnter").onclick = () => {
+  Sound.init();
+  Sound.bell(3, 2.8);
+  setTimeout(() => Sound.bowl(130.8, 0.4), 8600);
+  show("breath");
+  let inhale = true, n = 0;
+  breathTimer = setInterval(() => {
+    inhale = !inhale; n++;
+    $("breathText").style.opacity = 0;
+    setTimeout(() => { $("breathText").textContent = inhale ? "Breathe in…" : "Breathe out…"; $("breathText").style.opacity = 1; }, 500);
+    if (n >= 4) toLobby();
+  }, 4000);
+  navigator.wakeLock?.request("screen").catch(() => {});
+};
+$("btnSkip").onclick = () => toLobby();
+function toLobby() {
+  if (!breathTimer) return;
+  clearInterval(breathTimer); breathTimer = null;
+  show("lobby"); startPreview();
+}
+
+// ---------------- lobby ----------------
+$("myName").value = localStorage.getItem("soulora_name") || "";
+$("lbAvatar").textContent = initials($("myName").value);
+$("myName").oninput = () => $("lbAvatar").textContent = initials($("myName").value);
+function setupLobbyRole() {
+if (isHost && !$("myName").value) { $("myName").value = c.name; $("lbAvatar").textContent = initials(c.name); }
+if (isHost) {
+  $("lbTitle").textContent = "Start a session"; $("lbSub").textContent = "You are the host";
+  $("btnJoin").textContent = "Start session";
+  $("hostExtras").classList.remove("hidden");
+  $("pin").value = String(Math.floor(1000 + Math.random() * 9000));
+  $("pinLbl").textContent = "Session PIN · guests need this to join";
+  $("cLeave").textContent = "End";
+} else {
+  $("lbTitle").textContent = "Join session"; $("lbSub").textContent = "with " + c.name;
+  if (!roomId) $("roomBox").classList.remove("hidden");     // opened without an invite link
+}
+}
+
+async function startPreview() {
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch {
+    try { localStream = await navigator.mediaDevices.getUserMedia({ audio: true }); $("lobbyStatus").textContent = "Camera not available. You can join with audio."; }
+    catch { localStream = new MediaStream(); $("lobbyStatus").textContent = "No camera or mic permission. You can still listen."; }
+  }
+  $("selfPreview").srcObject = localStream;
+  paintMedia();
+}
+const trackOn = kind => !!localStream?.getTracks().some(t => t.kind === kind && t.enabled);
+const hasTrack = kind => !!localStream?.getTracks().some(t => t.kind === kind);
+function setTrack(kind, on) {
+  localStream?.getTracks().filter(t => t.kind === kind).forEach(t => t.enabled = on);
+  paintMedia(); sendState();
+}
+function paintMedia() {
+  const mic = trackOn("audio"), cam = trackOn("video");
+  $("lbMic").classList.toggle("off", !mic); setIcon($("lbMic"), mic ? "i-mic" : "i-mic-off");
+  $("lbCam").classList.toggle("off", !cam); setIcon($("lbCam"), cam ? "i-cam" : "i-cam-off");
+  $("previewOff").classList.toggle("hidden", cam);
+  $("cMic").classList.toggle("off", !mic); setIcon($("cMic"), mic ? "i-mic" : "i-mic-off");
+  $("cMic").querySelector("span").textContent = mic ? "Mute" : "Unmute";
+  $("cCam").classList.toggle("off", !cam); setIcon($("cCam"), cam ? "i-cam" : "i-cam-off");
+  $("cCam").querySelector("span").textContent = cam ? "Stop Video" : "Start Video";
+  const me = tiles.get("me");
+  if (me) { me.el.classList.toggle("muted", !mic); me.el.classList.toggle("cam-off", !cam); }
+  renderPeople();
+}
+$("lbMic").onclick = $("cMic").onclick = () => hasTrack("audio") ? setTrack("audio", !trackOn("audio")) : toast("No microphone permission");
+$("lbCam").onclick = $("cCam").onclick = () => hasTrack("video") ? setTrack("video", !trackOn("video")) : toast("No camera permission");
+
+$("btnJoin").onclick = async () => {
+  await roleReady;
+  myName = $("myName").value.trim();
+  if (!myName) { $("myName").focus(); $("lobbyStatus").textContent = "Please enter your name."; return; }
+  const pin = $("pin").value.trim();
+  if (!/^\d{4,6}$/.test(pin)) { $("pin").focus(); $("lobbyStatus").textContent = isHost ? "Set a PIN of 4 to 6 digits." : "Please enter the PIN from your invite."; return; }
+  if (isHost) sessionPin = pin;
+  if (!isHost && !roomId) {
+    const raw = $("roomCode").value.trim(), m = raw.match(/room=([a-z0-9]+)/i);
+    roomId = (m ? m[1] : raw).toLowerCase();
+    if (!/^[a-z0-9]{6}$/.test(roomId)) { roomId = null; $("roomCode").focus(); $("lobbyStatus").textContent = "Please enter the 6 character room code or paste the invite link."; return; }
+  }
+  localStorage.setItem("soulora_name", myName);
+  $("btnJoin").disabled = true; denied = false;
+  isHost ? hostStart() : guestJoin();
+};
+
+// ---------------- state sync (mic / camera of everyone) ----------------
+function myState() { return { mic: trackOn("audio"), cam: trackOn("video") }; }
+function sendState() {
+  if (!peer || !entered) return;
+  if (isHost) broadcast({ t: "state", id: myId, ...myState() });
+  else if (hostConn?.open) hostConn.send({ t: "state", ...myState() });
+}
+function applyState(id) {
+  const s = states.get(id), t = tiles.get(keyOf(id));
+  if (s && t) { t.el.classList.toggle("muted", !s.mic); t.el.classList.toggle("cam-off", !s.cam); }
+  renderPeople();
+}
+
+// ---------------- PeerJS: coach (host) ----------------
+function hostStart(tries = 0) {
+  myRoom = Math.random().toString(36).slice(2, 8);
+  $("lobbyStatus").textContent = "Opening your session room…";
+  peer = new Peer(PREFIX + myRoom, peerOpts);
+  peer.on("open", id => { myId = id; enterRoom(); });
+  peer.on("error", e => {
+    if (e.type === "unavailable-id" && tries < 3) { peer.destroy(); return hostStart(tries + 1); }
+    netError(e);
+  });
+  peer.on("connection", conn => {
+    let approved = false;
+    const kick = setTimeout(() => { if (!approved) conn.close(); }, 8000);   // must say hello quickly
+    conn.on("data", d => {
+      if (approved) {
+        if (d?.t === "state") { const s = { mic: !!d.mic, cam: !!d.cam }; states.set(conn.peer, s); applyState(conn.peer); broadcast({ t: "state", id: conn.peer, ...s }, conn.peer); }
+        return;
+      }
+      if (d?.t !== "hello") return;
+      // ---- PIN gate (checked over the encrypted channel) ----
+      if (roomLocked || String(d.pin || "") !== sessionPin) {
+        if (!roomLocked && ++badPins >= 10) { roomLocked = true; toast("⚠ 10 wrong PINs. Room locked. Start a new session to invite again."); }
+        else if (!roomLocked) toast("Someone tried to join with a wrong PIN");
+        conn.send({ t: "denied", locked: roomLocked });
+        setTimeout(() => conn.close(), 600);
+        return;
+      }
+      approved = true; clearTimeout(kick);
+      const name = String(d.name || "Guest").slice(0, 30);
+      names.set(conn.peer, name); conns.set(conn.peer, conn);
+      states.set(conn.peer, { mic: true, cam: true });
+      const st = { [myId]: myState() };
+      conns.forEach((_, id) => { if (id !== conn.peer) st[id] = states.get(id); });
+      conn.send({ t: "welcome", hostName: myName, states: st, rec: Drive.isRecording(),
+        peers: [...conns.keys()].filter(id => id !== conn.peer).map(id => ({ id, name: names.get(id) })),
+        sound: { ...Sound.state } });
+      broadcast({ t: "joined", id: conn.peer, name }, conn.peer);
+      toast(`🪷 ${name} joined`);
+      if (Drive.isRecording()) conn.send({ t: "rec", on: true });
+      renderPeople();
+    });
+    conn.on("close", () => guestGone(conn.peer));
+    conn.on("error", () => guestGone(conn.peer));
+  });
+  peer.on("call", call => conns.has(call.peer) ? answer(call) : call.close());   // only approved guests
+  peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+}
+function guestGone(id) {
+  if (!conns.has(id)) return;
+  const name = names.get(id); conns.delete(id); states.delete(id); removeTile(id);
+  broadcast({ t: "left", id }); toast(`${name || "Someone"} left`);
+}
+function broadcast(msg, except) { conns.forEach((cn, id) => { if (id !== except && cn.open) cn.send(msg); }); }
+function muteGuest(id) {
+  if (!isHost || !conns.get(id)?.open) return;
+  conns.get(id).send({ t: "muteYou" }); toast(`Asked ${names.get(id)} to mute`);
+}
+
+// ---------------- PeerJS: participant (guest) ----------------
+function guestJoin() {
+  $("lobbyStatus").textContent = "Connecting…";
+  peer = new Peer(undefined, peerOpts);
+  peer.on("open", id => { myId = id; connectToHost(); });
+  peer.on("call", gatedAnswer);
+  peer.on("error", e => {
+    if (e.type === "peer-unavailable" && !hostConn?.open) {
+      $("lobbyStatus").textContent = "Waiting for the coach to start the session…";
+      setTimeout(connectToHost, 5000);
+    } else netError(e);
+  });
+  peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
+}
+function connectToHost() {
+  if (hostConn?.open || peer.destroyed) return;
+  const hostId = PREFIX + roomId;
+  allowed.add(hostId);
+  hostConn = peer.connect(hostId, { reliable: true });          // no name / PIN in server visible metadata
+  hostConn.on("open", () => hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }));
+  hostConn.on("data", onHostData);
+  hostConn.on("close", () => { if (!leaving && !denied && entered) ended("The session has ended"); });
+}
+function onHostData(m) {
+  if (m.t === "denied") {
+    denied = true; peer.destroy();
+    $("lobbyStatus").textContent = m.locked ? "This session is locked. Please ask the coach for a new invite." : "Wrong PIN. Please check your invite and try again.";
+    $("pin").value = ""; $("pin").focus(); $("btnJoin").disabled = false;
+    return;
+  }
+  if (m.t === "welcome") {
+    enterRoom();
+    names.set(PREFIX + roomId, m.hostName);
+    Object.entries(m.states || {}).forEach(([id, s]) => states.set(id, s));
+    callPeer(PREFIX + roomId, m.hostName);
+    m.peers.forEach(p => { allowed.add(p.id); names.set(p.id, p.name); callPeer(p.id, p.name); });
+    const s = m.sound || {};
+    if (s.ambient) Sound.ambientStart(); else if (s.drone) Sound.droneStart();
+    if (s.binaural) Sound.binauralStart();
+    sendState();
+    if (m.rec) showRecToGuest(true);
+  }
+  if (m.t === "snd") Sound.run(m.a);
+  if (m.t === "rec") showRecToGuest(m.on);
+  if (m.t === "state") { if (m.id !== myId) { states.set(m.id, { mic: m.mic, cam: m.cam }); applyState(m.id); } }
+  if (m.t === "joined") { allowed.add(m.id); names.set(m.id, String(m.name).slice(0, 30)); states.set(m.id, { mic: true, cam: true }); toast(`🪷 ${m.name} joined`); }
+  if (m.t === "left") { toast(`${names.get(m.id) || "Someone"} left`); states.delete(m.id); removeTile(m.id); }
+  if (m.t === "muteYou") { setTrack("audio", false); toast("The coach muted your microphone"); }
+  if (m.t === "end") ended("The session has ended");
+}
+
+// ---------------- media calls ----------------
+function callPeer(id, name) {
+  if (calls.has(id)) return;
+  const call = peer.call(id, localStream);
+  if (call) wire(call, name);
+}
+function answer(call) { call.answer(localStream); wire(call, names.get(call.peer)); }
+function gatedAnswer(call) {   // guest: accept video only from approved peers
+  let waited = 0;
+  (function check() {
+    if (allowed.has(call.peer)) return answer(call);
+    if ((waited += 250) > 5000) return call.close();
+    setTimeout(check, 250);
+  })();
+}
+function wire(call, name) {
+  calls.set(call.peer, call);
+  if (name) names.set(call.peer, name);
+  call.on("stream", s => addTile(call.peer, s, names.get(call.peer) || "Guest"));
+  call.on("close", () => { calls.delete(call.peer); removeTile(call.peer); });
+  call.on("error", () => { calls.delete(call.peer); removeTile(call.peer); });
+}
+function netError(e) {
+  console.warn(e);
+  $("lobbyStatus").textContent = "Connection problem: " + (e.type || e.message) + ". Check internet and try again.";
+  $("btnJoin").disabled = false;
+}
+
+// =====================================================================
+// MEETING ROOM
+// =====================================================================
+let roomT0 = 0, roomTimer = null, leaving = false, entered = false, hideTimer = null;
+function enterRoom() {
+  if (entered) return; entered = true;
+  $("installBar").classList.add("hidden");
+  show("room");
+  addTile("me", localStream, myName, true);
+  roomT0 = Date.now();
+  roomTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - roomT0) / 1000), h = Math.floor(s / 3600);
+    $("roomTimer").textContent = (h ? h + ":" : "") + [Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, "0")).join(":");
+  }, 1000);
+  paintMedia();
+  navigator.wakeLock?.request("screen").catch(() => {});
+  setInterval(detectSpeakers, 250);
+  if (isHost) { setInvite(); setTimeout(() => openSheet("inviteSheet"), 900); }
+  wakeBars();
+}
+
+function addTile(id, stream, name, self = false) {
+  let t = tiles.get(id);
+  if (!t) {
+    const el = document.createElement("div"); el.className = "tile" + (self ? " self" : "");
+    el.dataset.id = id;
+    const v = document.createElement("video"); v.autoplay = true; v.playsInline = true; v.muted = self;
+    const av = document.createElement("div"); av.className = "av"; av.innerHTML = `<div class="av-circle">${esc(initials(name))}</div>`;
+    const nm = document.createElement("div"); nm.className = "nm";
+    nm.innerHTML = `<svg><use href="#i-mic-off"/></svg><span></span>`;
+    nm.querySelector("span").textContent = name;
+    if (id === hostKey()) nm.insertAdjacentHTML("beforeend", ` <span class="host-tag">· Host</span>`);
+    el.append(v, av, nm);
+    t = { el, video: v, stream: null, name }; tiles.set(id, t);
+  }
+  t.stream = stream; t.video.srcObject = stream; t.video.play().catch(() => {});
+  if (!self) { Rec.addAudio(stream); applyState(id); }
+  watchAudio(id, stream);
+  layout();
+}
+function removeTile(id) {
+  const t = tiles.get(id); if (!t) return;
+  t.el.remove(); tiles.delete(id); meters.delete(id);
+  if (pinned === id) pinned = null;
+  if (activeSpeaker === id) activeSpeaker = null;
+  layout();
+}
+
+// ---- Zoom style layout ----
+// 1 person: full screen. 2 people: other full + you floating. 3+: speaker view (big + strip) or gallery grid.
+function layout() {
+  const ids = [...tiles.keys()], n = ids.length;
+  const main = $("main"), strip = $("strip"), room = $("room");
+  ids.forEach(id => tiles.get(id).el.classList.remove("pip", "only", "pinned"));
+  let mainIds = [], stripIds = [], pipId = null;
+  const pick = () => {
+    if (pinned && tiles.has(pinned)) return pinned;
+    if (activeSpeaker && activeSpeaker !== "me" && tiles.has(activeSpeaker)) return activeSpeaker;
+    return ids.find(i => i === hostKey() && i !== "me") || ids.find(i => i !== "me") || "me";
+  };
+  if (n <= 1) mainIds = ids;
+  else if (n === 2) { const m = pinned === "me" ? "me" : ids.find(i => i !== "me"); mainIds = [m]; pipId = ids.find(i => i !== m); }
+  else if (view === "gallery") mainIds = ids;
+  else { const m = pick(); mainIds = [m]; stripIds = ids.filter(i => i !== m); }
+
+  $("stage").className = (view === "gallery" && n > 2) ? "gallery" : "speaker";
+  const place = (id, parent) => { const el = tiles.get(id).el; if (el.parentNode !== parent) { parent.appendChild(el); tiles.get(id).video.play().catch(() => {}); } };
+  mainIds.forEach(id => place(id, main));
+  stripIds.forEach(id => place(id, strip));
+  if (pipId) { place(pipId, room); tiles.get(pipId).el.classList.add("pip"); }
+  if (mainIds.length === 1) tiles.get(mainIds[0])?.el.classList.add("only");
+  if (pinned && tiles.has(pinned)) tiles.get(pinned).el.classList.add("pinned");
+
+  const portrait = innerHeight > innerWidth, k = mainIds.length;
+  const cols = k <= 1 ? 1 : portrait ? (k <= 3 ? 1 : 2) : (k <= 2 ? 2 : k <= 4 ? 2 : 3);
+  main.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  main.style.padding = k === 1 ? "0" : "0 6px";
+  $("peopleCount").textContent = $("peopleCount2").textContent = n;
+  $("mViewTxt").textContent = view === "gallery" ? "Switch to Speaker View" : "Switch to Gallery View";
+  renderPeople();
+}
+addEventListener("resize", layout);
+
+// ---- tap behaviour: tap thumbnail = pin, tap self picture = swap, tap stage = hide / show bars ----
+$("room").addEventListener("click", e => {
+  if (e.target.closest(".tb, .bb, .pills")) { wakeBars(); return; }
+  const tile = e.target.closest(".tile");
+  if (tile && (tile.parentNode === $("strip") || tile.classList.contains("pip"))) {
+    const id = tile.dataset.id;
+    pinned = pinned === id ? null : id;
+    if (tiles.size > 2 && pinned) toast(`Pinned ${tiles.get(id).name}`);
+    layout(); wakeBars(); return;
+  }
+  $("room").classList.toggle("immersive");
+  if (!$("room").classList.contains("immersive")) wakeBars();
+});
+function wakeBars() {
+  $("room").classList.remove("immersive");
+  clearTimeout(hideTimer);
+  hideTimer = setTimeout(() => { if (!sheetOpen()) $("room").classList.add("immersive"); }, 7000);
+}
+
+// ---- active speaker detection (gold border like Zoom) ----
+const meters = new Map();
+function watchAudio(id, stream) {
+  if (!stream?.getAudioTracks().length || meters.has(id)) return;
+  try {
+    const ac = Sound.ctx, src = ac.createMediaStreamSource(stream), an = ac.createAnalyser();
+    an.fftSize = 512; src.connect(an);
+    meters.set(id, { an, buf: new Float32Array(an.fftSize), hold: 0 });
+  } catch (e) { console.warn(e); }
+}
+let candidate = null, candTicks = 0;
+function detectSpeakers() {
+  let best = null, bestLvl = 0;
+  meters.forEach((m, id) => {
+    m.an.getFloatTimeDomainData(m.buf);
+    let sum = 0; for (const v of m.buf) sum += v * v;
+    let lvl = Math.sqrt(sum / m.buf.length);
+    if (id === "me" && !trackOn("audio")) lvl = 0;
+    if (id !== "me" && states.get(id)?.mic === false) lvl = 0;
+    m.hold = lvl > 0.015 ? 3 : Math.max(0, m.hold - 1);
+    tiles.get(id)?.el.classList.toggle("speaking", m.hold > 0 && tiles.size > 1);
+    if (lvl > 0.015 && lvl > bestLvl) { bestLvl = lvl; best = id; }
+  });
+  if (best && best !== activeSpeaker) {
+    candTicks = best === candidate ? candTicks + 1 : 1; candidate = best;
+    if (candTicks >= 6) { activeSpeaker = best; if (view === "speaker" && tiles.size > 2 && !pinned && best !== "me") layout(); }
+  }
+}
+
+// ---- switch front / back camera ----
+$("cFlip").onclick = async () => {
+  const old = localStream?.getVideoTracks()[0];
+  if (!old) return toast("No camera");
+  try {
+    facing = facing === "user" ? "environment" : "user";
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } } });
+    const nt = s.getVideoTracks()[0]; nt.enabled = old.enabled;
+    calls.forEach(call => call.peerConnection?.getSenders().find(x => x.track?.kind === "video")?.replaceTrack(nt));
+    localStream.removeTrack(old); old.stop(); localStream.addTrack(nt);
+    const me = tiles.get("me"); me.video.srcObject = localStream; me.el.classList.toggle("self", facing === "user");
+  } catch { toast("Could not switch camera"); }
+};
+
+// ---------------- participants ----------------
+function renderPeople() {
+  const box = $("peopleList"); if (!box) return;
+  const rows = [];
+  const mic = (on) => `<svg class="${on ? "" : "red"}"><use href="#${on ? "i-mic" : "i-mic-off"}"/></svg>`;
+  const cam = (on) => `<svg class="${on ? "" : "red"}"><use href="#${on ? "i-cam" : "i-cam-off"}"/></svg>`;
+  rows.push({ id: "me", name: myName, sub: isHost ? "Host, me" : "Me", s: myState() });
+  tiles.forEach((t, id) => { if (id !== "me") rows.push({ id, name: t.name, sub: id === hostKey() ? "Host" : "", s: states.get(id) || { mic: true, cam: true } }); });
+  box.innerHTML = rows.map(r => `<div class="pp"><div class="av-circle">${esc(initials(r.name))}</div>
+    <div class="who">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</div>
+    <div class="st">${isHost && r.id !== "me" && r.s.mic ? `<button data-mute="${esc(r.id)}" aria-label="Mute">${mic(true)}</button>` : mic(r.s.mic)}${cam(r.s.cam)}</div></div>`).join("");
+  box.querySelectorAll("[data-mute]").forEach(b => b.onclick = () => muteGuest(b.dataset.mute));
+}
+
+// ---------------- sheets ----------------
+const SHEETS = ["soundSheet", "peopleSheet", "moreSheet", "inviteSheet", "linkSheet"];
+const sheetOpen = () => SHEETS.some(s => !$(s).classList.contains("hidden"));
+function openSheet(id) { closeSheets(); $("sheetBg").classList.remove("hidden"); $(id).classList.remove("hidden"); $("room").classList.remove("immersive"); clearTimeout(hideTimer); }
+function closeSheets() { SHEETS.forEach(s => $(s).classList.add("hidden")); $("sheetBg").classList.add("hidden"); if (entered) wakeBars(); }
+$("sheetBg").onclick = closeSheets;
+$("cSound").onclick = () => { paintSoundButtons(); openSheet("soundSheet"); };
+$("cPeople").onclick = () => { renderPeople(); openSheet("peopleSheet"); };
+$("cMore").onclick = () => openSheet("moreSheet");
+$("mInvite").onclick = $("btnInvite2").onclick = () => openSheet("inviteSheet");
+$("mView").onclick = () => { view = view === "gallery" ? "speaker" : "gallery"; pinned = null; layout(); closeSheets(); toast(view === "gallery" ? "Gallery View" : "Speaker View"); };
+$("vol").oninput = e => Sound.setVolume(+e.target.value);
+
+// Coach plays sounds for everyone
+function playForAll(a) { Sound.run(a); broadcast({ t: "snd", a }); paintSoundButtons(); }
+document.querySelectorAll(".snd").forEach(b => b.onclick = () => {
+  if (b.classList.contains("tog")) playForAll(Sound.state[b.dataset.k] ? b.dataset.off : b.dataset.on);
+  else { playForAll(b.dataset.a); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 700); }
+});
+$("btnStopAll").onclick = () => playForAll("stopAll");
+function paintSoundButtons() { document.querySelectorAll(".snd.tog").forEach(b => b.classList.toggle("active", !!Sound.state[b.dataset.k])); }
+
+// Invite
+function inviteUrl() { return `${location.origin}${location.pathname}?room=${myRoom}`; }
+function setInvite() { $("inviteLink").textContent = inviteUrl(); $("pinShow").textContent = sessionPin; }
+const inviteMsg = () => `🪷 You are invited to a Soulora healing session with ${c.name}.\nJoin here: ${inviteUrl()}\nSession PIN: ${sessionPin}\nPlease use headphones and find a quiet, comfortable place.\nNo app needed, it opens in your browser.`;
+$("btnCopy").onclick = async () => { await navigator.clipboard.writeText(inviteUrl()); toast("Link copied"); };
+$("btnCopyPin").onclick = async () => { await navigator.clipboard.writeText(sessionPin); toast("PIN copied"); };
+$("btnWa").onclick = () => open("https://wa.me/?text=" + encodeURIComponent(inviteMsg()), "_blank");
+$("btnShare").onclick = () => navigator.share ? navigator.share({ title: "Soulora session", text: inviteMsg() }) : $("btnCopy").onclick();
+
+// ---------------- leave / end ----------------
+$("cLeave").onclick = async () => {
+  if (isHost && !confirm("End the session for everyone?")) return;
+  leaving = true;
+  if (isHost) { broadcast({ t: "end" }); if (Drive.isRecording()) await Rec.stop(); }
+  setTimeout(() => peer?.destroy(), 300);
+  ended(isHost ? "Session complete" : "Thank you for being here");
+};
+function ended(title) {
+  leaving = true;
+  localStream?.getTracks().forEach(t => t.stop());
+  clearInterval(roomTimer); closeSheets(); clearTimeout(hideTimer);
+  Sound.stopAll(); setTimeout(() => Sound.bowl(146.8, 0.45), 600);
+  $("byeTitle").textContent = title;
+  if (isHost && Drive.isRecording()) Rec.stop();
+  show("bye");
+}
+
+// =====================================================================
+// RECORDING (coach): all video tiles on one canvas + all voices + healing sounds
+// =====================================================================
+const Rec = (() => {
+  let canvas, g, drawTimer, dest, logo, audioSet = new WeakSet(), stopPromise = null;
+  function ensureDest() {
+    if (dest) return dest;
+    dest = Sound.ctx.createMediaStreamDestination();
+    Sound.connectTo(dest);
+    return dest;
+  }
+  function addAudio(stream) {
+    if (!isHost || !stream || audioSet.has(stream) || !stream.getAudioTracks().length) return;
+    audioSet.add(stream);
+    try { Sound.ctx.createMediaStreamSource(stream).connect(ensureDest()); } catch (e) { console.warn(e); }
+  }
+  function draw() {
+    const W = canvas.width, H = canvas.height;
+    g.fillStyle = "#0e0f12"; g.fillRect(0, 0, W, H);
+    const list = [...tiles.values()];
+    const n = list.length || 1, cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols), pad = 10;
+    const cw = (W - pad * (cols + 1)) / cols, ch = (H - pad * (rows + 1)) / rows;
+    list.forEach((t, i) => {
+      const x = pad + (i % cols) * (cw + pad), y = pad + Math.floor(i / cols) * (ch + pad), v = t.video;
+      g.save(); g.beginPath(); g.roundRect(x, y, cw, ch, 14); g.clip();
+      g.fillStyle = "#17181c"; g.fillRect(x, y, cw, ch);
+      if (v.videoWidth && !t.el.classList.contains("cam-off")) {
+        const s = Math.max(cw / v.videoWidth, ch / v.videoHeight), w = v.videoWidth * s, h = v.videoHeight * s;
+        g.drawImage(v, x + (cw - w) / 2, y + (ch - h) / 2, w, h);
+      } else {
+        const r = Math.min(cw, ch) * .16;
+        const gr = g.createLinearGradient(x + cw / 2 - r, y + ch / 2 - r, x + cw / 2 + r, y + ch / 2 + r);
+        gr.addColorStop(0, "#b8913b"); gr.addColorStop(1, "#6d5520");
+        g.fillStyle = gr; g.beginPath(); g.arc(x + cw / 2, y + ch / 2, r, 0, 7); g.fill();
+        g.fillStyle = "#fff"; g.font = `600 ${Math.round(r * .8)}px Inter, sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
+        g.fillText(initials(t.name), x + cw / 2, y + ch / 2);
+      }
+      g.restore();
+      if (t.el.classList.contains("speaking")) { g.strokeStyle = "#e2bb5c"; g.lineWidth = 4; g.beginPath(); g.roundRect(x, y, cw, ch, 14); g.stroke(); }
+      g.font = "500 20px Inter, sans-serif"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+      const tw = g.measureText(t.name).width;
+      g.fillStyle = "rgba(0,0,0,.6)"; g.beginPath(); g.roundRect(x + 10, y + ch - 44, tw + 22, 32, 8); g.fill();
+      g.fillStyle = "#fff"; g.fillText(t.name, x + 21, y + ch - 21);
+    });
+    if (logo?.complete) g.drawImage(logo, W - 160, H - 118, 140, 140 * logo.height / logo.width);
+  }
+  async function start() {
+    canvas = document.createElement("canvas"); canvas.width = 1280; canvas.height = 720; g = canvas.getContext("2d");
+    logo = new Image(); logo.src = "logo.png";
+    ensureDest();
+    if (localStream?.getAudioTracks().length) { try { Sound.ctx.createMediaStreamSource(localStream).connect(dest); } catch {} }
+    tiles.forEach((t, id) => id !== "me" && addAudio(t.stream));
+    drawTimer = setInterval(draw, 1000 / 24);
+    const stream = new MediaStream([...canvas.captureStream(24).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const d = new Date();
+    const name = `Soulora session ${d.toLocaleDateString("en-GB").replace(/\//g, "-")} ${d.toTimeString().slice(0, 5).replace(":", "-")}`;
+    stopPromise = Drive.start(stream, name, { bitrate: 2_000_000 });
+  }
+  async function stop() { Drive.stop(); await stopPromise; clearInterval(drawTimer); }
+  return { start, stop, addAudio };
+})();
+
+function showRecToGuest(on) {
+  $("recBadge").classList.toggle("hidden", !on);
+  toast(on ? "🔴 The coach started recording this session" : "Recording stopped");
+}
+async function toggleRecord() {
+  closeSheets();
+  if (Drive.isRecording()) {
+    $("recBadge").classList.add("hidden");
+    $("mRecTxt").textContent = "Record to Google Drive"; $("mRecSub").textContent = "Saves on phone too, if internet drops";
+    setIcon($("mRec"), "i-rec");
+    broadcast({ t: "rec", on: false });
+    await Rec.stop(); toast("Recording stopped · uploading");
+    return;
+  }
+  if (!Drive.tokenValid()) Drive.signIn();
+  await Rec.start();
+  broadcast({ t: "rec", on: true });
+  $("recBadge").classList.remove("hidden");
+  $("mRecTxt").textContent = "Stop recording"; $("mRecSub").textContent = "Uploads to Drive, then deletes from phone";
+  setIcon($("mRec"), "i-stop");
+  toast("Recording started");
+}
+$("mRec").onclick = toggleRecord;
+
+// Drive engine hooks
+const mb = b => (b / 1048576).toFixed(1) + " MB";
+Drive.init({ clientId: CONFIG.googleClientId, folder: CONFIG.driveFolder, allowedEmail: CONFIG.coachEmail }, {
+  status: m => { toast(m); $("lobbyStatus").textContent = m; },
+  stats: s => {
+    $("recStats").classList.toggle("hidden", !s.active);
+    $("recStats").textContent = `In Drive ${mb(s.inDrive)} · Backup on phone ${mb(s.onPhone)}`;
+  },
+  link: url => {
+    $("recLink").href = url; $("recLink").textContent = url; $("recStats").classList.add("hidden");
+    if ($("bye").classList.contains("active")) $("byeText").insertAdjacentHTML("beforeend", `<br><br>Recording: <a style="color:var(--gold2)" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>`);
+    else openSheet("linkSheet");
+  },
+  needAuth: () => { $("authBar").classList.remove("hidden"); navigator.vibrate?.(200); },
+  authed: email => { $("authBar").classList.add("hidden"); $("btnGoogle").querySelector("span").textContent = "Google Drive connected · " + email; },
+  pending: list => {
+    const box = $("pending"); box.innerHTML = "";
+    list.forEach(j => {
+      const d = document.createElement("div"); d.className = "job";
+      d.innerHTML = `<div>Backup waiting: <b></b></div><div style="color:var(--z-mut);font-size:12px">${mb(j.written - j.uploaded)} on phone</div>
+        <div class="row"><button>Upload</button><button>Save</button><button>Discard</button></div>`;
+      d.querySelector("b").textContent = j.name;
+      const [u, s, x] = d.querySelectorAll("button");
+      u.onclick = () => { if (!Drive.tokenValid()) Drive.signIn(); Drive.resumeJob(j); };
+      s.onclick = () => Drive.exportJob(j);
+      x.onclick = () => confirm("Delete this backup? Parts not uploaded will be lost.") && Drive.discardJob(j);
+      box.appendChild(d);
+    });
+  }
+});
+$("btnGoogle").onclick = () => Drive.signIn();
+$("btnRestart").onclick = () => location.reload();
+$("authBar").onclick = () => Drive.signIn();
+$("btnCopyRec").onclick = async () => { await navigator.clipboard.writeText($("recLink").href); toast("Link copied"); };
+$("btnWaRec").onclick = () => open("https://wa.me/?text=" + encodeURIComponent("🪷 Soulora session recording: " + $("recLink").href), "_blank");
+addEventListener("offline", () => $("netBadge").classList.remove("hidden"));
+addEventListener("online", () => $("netBadge").classList.add("hidden"));
+addEventListener("beforeunload", e => { if (Drive.isRecording() || (peer && !leaving)) { e.preventDefault(); e.returnValue = ""; } });
+if ("serviceWorker" in navigator && !isLocalTest) navigator.serviceWorker.register("sw.js");
+
+// =====================================================================
+// ONE TAP INSTALL (Android) · 2 step hint (iPhone)
+// =====================================================================
+function setupInstall() {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  if (!isHost || standalone || sessionStorage.getItem("soulora_install_x")) return;   // guests join in the browser, no install
+  const bar = $("installBar"), hint = $("installHint"), btn = $("btnInstall");
+  new MutationObserver(() => document.body.classList.toggle("has-install", !bar.classList.contains("hidden"))).observe(bar, { attributes: true, attributeFilter: ["class"] });
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let prompt = null;
+  addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; hint.textContent = "Free · installs in one tap"; if (!entered) bar.classList.remove("hidden"); });
+  addEventListener("appinstalled", () => { bar.classList.add("hidden"); toast("🪷 Soulora installed on your home screen"); });
+  if (isIOS) {
+    hint.innerHTML = "Tap <b style='font-family:inherit;font-size:13px'>Share ⬆</b> then <b style='font-family:inherit;font-size:13px'>Add to Home Screen</b>";
+    btn.textContent = "How?";
+    btn.onclick = () => alert("1. Tap the Share button ⬆ at the bottom of Safari\n2. Choose \"Add to Home Screen\"\n3. Tap Add");
+    setTimeout(() => !entered && bar.classList.remove("hidden"), 1500);
+  } else {
+    btn.onclick = async () => {
+      if (prompt) { prompt.prompt(); const r = await prompt.userChoice; prompt = null; if (r.outcome === "accepted") bar.classList.add("hidden"); }
+      else alert("Tap the ⋮ menu at the top right of Chrome, then \"Install app\" or \"Add to Home screen\".");
+    };
+    setTimeout(() => !entered && bar.classList.remove("hidden"), 6000);
+  }
+  $("btnInstallX").onclick = () => { bar.classList.add("hidden"); sessionStorage.setItem("soulora_install_x", "1"); };
+}

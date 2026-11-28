@@ -1,0 +1,13 @@
+# Never upload secrets
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+credentials*.json
+client_secret*.json
+service-account*.json
+secrets/
