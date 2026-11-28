@@ -36,8 +36,8 @@ if (params.get("k")) { localStorage.setItem("soulora_coach_key", params.get("k")
 let isHost = false;
 async function sha256(s) { const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join(""); }
 // Coach password: the code keeps only a salted, 600,000 round fingerprint, never the password.
-const COACH_PW_SALT = "3a13d3b75d8fda79f896637f11838a41";
-const COACH_PW_CHECK = "53342ac0ae71cfbfcc11f32299012daf2ebd65d6247aefdd065fc04b2f40e86a";
+const COACH_PW_SALT = "ec6f0a8b6ecae38ec7effa7cb9926313";
+const COACH_PW_CHECK = "f74016fb54b7f1b000d1b4a35b842b3d826d865ea1f3fdb206be28fe7558a423";
 const hexOf = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
 async function pwToken(pw) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
