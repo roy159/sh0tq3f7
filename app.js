@@ -409,7 +409,6 @@ async function hostStart(tries = 0, fixedRoom = null, t = 0) {
 }
 function guestGone(id) {
   if (!conns.has(id)) return;
-  relayDrop(id);
   const name = names.get(id); conns.delete(id); states.delete(id); removeTile(id);
   broadcast({ t: "left", id }); toast(`${name || "Someone"} left`);
 }
@@ -492,7 +491,6 @@ function connectToHost() {
     if (leaving || denied || conn !== hostConn) return;
     const hid = PREFIX + roomId;
     calls.get(hid)?.close(); calls.delete(hid); removeTile(hid);
-    relayed.forEach((cl, id) => { try { cl.close(); } catch {} removeTile(id); }); relayed.clear();
     if (entered) $("reconBadge").classList.remove("hidden");
     setTimeout(connectToHost, 2500);
   });
@@ -513,7 +511,7 @@ function onHostData(m) {
     names.set(PREFIX + roomId, m.hostName);
     Object.entries(m.states || {}).forEach(([id, s]) => states.set(id, s));
     callPeer(PREFIX + roomId, m.hostName);
-    m.peers.forEach(p => { names.set(p.id, p.name); });   // other guests arrive through the coach (relay)
+    m.peers.forEach(p => { allowed.add(p.id); names.set(p.id, p.name); callPeer(p.id, p.name); });
     const s = m.sound || {};
     if (s.ambient) Sound.ambientStart(); else if (s.drone) Sound.droneStart();
     if (s.binaural) Sound.binauralStart();
@@ -523,7 +521,7 @@ function onHostData(m) {
   if (m.t === "snd") Sound.run(m.a);
   if (m.t === "rec") showRecToGuest(m.on);
   if (m.t === "state") { if (m.id !== myId) { states.set(m.id, { mic: m.mic, cam: m.cam }); applyState(m.id); } }
-  if (m.t === "joined") { names.set(m.id, String(m.name).slice(0, 30)); states.set(m.id, { mic: true, cam: true }); toast(`🪷 ${m.name} joined`); }
+  if (m.t === "joined") { allowed.add(m.id); names.set(m.id, String(m.name).slice(0, 30)); states.set(m.id, { mic: true, cam: true }); toast(`🪷 ${m.name} joined`); }
   if (m.t === "left") { toast(`${names.get(m.id) || "Someone"} left`); states.delete(m.id); removeTile(m.id); }
   if (m.t === "muteYou") { setTrack("audio", false); toast("The coach muted your microphone"); }
   if (m.t === "camOff") { setTrack("video", false); toast("The coach turned your video off"); }
@@ -546,46 +544,7 @@ function callPeer(id, name) {
 }
 function answer(call) {
   call.answer(localStream); wire(call, names.get(call.peer));
-  if (isHost) call.on("stream", s => { setTimeout(() => locate(call), 2000); relayNewGuest(call.peer, s); });
-}
-
-// =====================================================================
-// RELAY THROUGH THE COACH: guests only connect to the coach. The coach's phone
-// forwards every guest's video and voice to the other guests, so guests whose
-// networks block each other still see everyone.
-// =====================================================================
-const fwd = new Map();   // host: "to|from" → forwarded MediaConnection
-function relayOne(to, from, stream) {
-  const key = to + "|" + from;
-  if (to === from || fwd.has(key) || !stream?.getTracks().length || !conns.has(to)) return;
-  const call = peer.call(to, stream, { metadata: { fwd: from, name: names.get(from) || "Guest" } });
-  if (!call) return;
-  fwd.set(key, call);
-  const drop = () => { if (fwd.get(key) === call) fwd.delete(key); };
-  call.on("close", drop); call.on("error", drop);
-}
-function relayNewGuest(id, stream) {
-  tiles.forEach((t, other) => {
-    if (other === "me" || other === id || !conns.has(other)) return;
-    relayOne(other, id, stream);       // new guest → existing guests
-    relayOne(id, other, t.stream);     // existing guests → new guest
-  });
-}
-function relayDrop(id) {
-  [...fwd.entries()].forEach(([k, call]) => {
-    const [to, from] = k.split("|");
-    if (to === id || from === id) { fwd.delete(k); try { call.close(); } catch {} }
-  });
-}
-const relayed = new Map();   // guest: other guest id → forwarded call from coach
-function answerRelayed(call) {
-  const id = String(call.metadata.fwd);
-  relayed.get(id)?.close(); relayed.set(id, call);
-  if (!names.has(id)) names.set(id, String(call.metadata.name || "Guest").slice(0, 30));
-  call.answer();                       // receive only, we already send our media to the coach
-  call.on("stream", s => addTile(id, s, names.get(id) || "Guest"));
-  const gone = () => { if (relayed.get(id) === call) { relayed.delete(id); removeTile(id); } };
-  call.on("close", gone); call.on("error", gone);
+  if (isHost) call.on("stream", () => setTimeout(() => locate(call), 2000));
 }
 // ---- Approximate location (coach only): city from the guest's public IP. Guests never see anyone's. ----
 const locs = new Map(), ipCache = new Map();
@@ -612,7 +571,6 @@ async function locate(call) {
   } catch (e) { console.warn("locate", e); }
 }
 function gatedAnswer(call) {   // guest: accept video only from approved peers
-  if (call.metadata?.fwd && call.peer === PREFIX + roomId) return answerRelayed(call);   // relayed by the coach
   let waited = 0;
   (function check() {
     if (allowed.has(call.peer)) return answer(call);
