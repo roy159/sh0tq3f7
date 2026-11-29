@@ -437,28 +437,49 @@ function guestJoin() {
   setStat("Connecting…");
   if (!resuming) showWaiting(true);
   peer = new Peer(undefined, peerOpts);
-  peer.on("open", id => { myId = id; connectToHost(); });
+  setStat("Connecting to the server…");
+  peer.on("open", id => { myId = id; setStat("Connected to the server."); connectToHost(); });
   peer.on("call", gatedAnswer);
   peer.on("error", e => {
     if (e.type === "peer-unavailable" && !hostConn?.open) {
-      setStat(linkT ? `The session starts ${fmtWhen(linkT)}. Waiting for the coach…` : "Waiting for the coach to start the session…");
+      clearTimeout(connWatch); hostConn = null;
+      setStat(linkT ? `The session starts ${fmtWhen(linkT)}. ${c.name} has not opened the room yet.` : `${c.name} has not opened the room yet. Waiting…`);
       setTimeout(connectToHost, 4000);              // keep waiting quietly until the coach opens the room
     } else if (["network", "server-error", "socket-error", "socket-closed"].includes(e.type)) {
       setStat("Connection lost. Retrying…"); setTimeout(() => { if (peer.disconnected && !peer.destroyed) peer.reconnect(); connectToHost(); }, 4000);
-    } else netError(e);
+    } else { setStat("Problem: " + (e.type || e.message) + ". Retrying…"); setTimeout(connectToHost, 5000); }
   });
   peer.on("disconnected", () => { if (!peer.destroyed) peer.reconnect(); });
 }
+let connTries = 0, connWatch = null;
 function connectToHost() {
-  if (hostConn?.open || peer.destroyed) return;
+  if (hostConn?.open || peer.destroyed || leaving || denied) return;
+  if (peer.disconnected) { setStat("Reconnecting to the server…"); peer.reconnect(); setTimeout(connectToHost, 3000); return; }
   const hostId = PREFIX + roomId;
   allowed.add(hostId);
-  hostConn = peer.connect(hostId, { reliable: true });          // no name / PIN in server visible metadata
+  try { hostConn?.close(); } catch {}
+  connTries++;
+  setStat(connTries > 1 ? `Connecting to ${c.name}… (try ${connTries})` : `Connecting to ${c.name}…`);
+  const conn = hostConn = peer.connect(hostId, { reliable: true });          // no name / PIN in server visible metadata
   const gn = nonce();
-  hostConn.on("open", () => linkFp ? hostConn.send({ t: "hello1", gn }) : hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }));
+  // Watchdog: if the direct link does not open in 15 s, try again (a hung attempt never fires an error)
+  clearTimeout(connWatch);
+  connWatch = setTimeout(() => {
+    if (conn !== hostConn || conn.open || leaving || denied) return;
+    const st = conn.peerConnection?.iceConnectionState || "none";
+    setStat(st === "failed" || st === "disconnected"
+      ? "Your network is blocking the call. Try switching between WiFi and mobile data. Still trying…"
+      : `Still connecting… (network step: ${st})`);
+    try { conn.close(); } catch {}
+    hostConn = null;
+    connectToHost();
+  }, 15000);
+  conn.on("error", e => { console.warn("conn error", e); });
+  hostConn.on("open", () => { clearTimeout(connWatch); setStat(`Found ${c.name}. Checking it is really the coach…`);
+    linkFp ? hostConn.send({ t: "hello1", gn }) : hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }); });
   hostConn.on("data", async m => {
     if (m?.t === "id") {
-      if (await verifyHost(m, gn)) hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() });
+      if (await verifyHost(m, gn)) { setStat("Verified. Entering the session…"); hostConn.send({ t: "hello", name: myName, pin: $("pin").value.trim() }); }
       else { denied = true; peer.destroy(); $("btnJoin").disabled = false; showWaiting(false); clearLive();
         setStat("⚠ This is not the real coach. Your PIN was not sent. Please contact your coach."); }
       return;
@@ -467,7 +488,7 @@ function connectToHost() {
   });
   // Coach dropped without ending (bad network, app closed): keep the room and reconnect automatically
   hostConn.on("close", () => {
-    if (leaving || denied) return;
+    if (leaving || denied || conn !== hostConn) return;
     const hid = PREFIX + roomId;
     calls.get(hid)?.close(); calls.delete(hid); removeTile(hid);
     if (entered) $("reconBadge").classList.remove("hidden");
@@ -564,7 +585,7 @@ function wire(call, name) {
   call.on("close", () => { calls.delete(call.peer); removeTile(call.peer); });
   call.on("error", () => { calls.delete(call.peer); removeTile(call.peer); });
 }
-function setStat(msg) { $("lobbyStatus").textContent = msg; $("resumeStatus").textContent = msg; }
+function setStat(msg) { $("lobbyStatus").textContent = msg; $("resumeStatus").textContent = msg; const w = $("waitStage"); if (w) w.textContent = msg; console.log("[soulora]", msg); }
 function netError(e) {
   console.warn(e);
   setStat("Connection problem: " + (e.type || e.message) + ". Check internet and try again.");
