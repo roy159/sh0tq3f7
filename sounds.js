@@ -2,7 +2,7 @@
 // no audio files, no copyright, tiny download, identical sound on every phone.
 const Sound = (() => {
   let ctx = null, bus, out, wetIn, vol, droneNodes = null, binNodes = null, ambientTimer = null;
-  const state = { drone: false, ambient: false, binaural: false };
+  const state = { drone: false, ambient: false, binaural: false, chant: false };
 
   function init() {
     if (ctx) { if (ctx.state === "suspended") ctx.resume(); return ctx; }
@@ -125,7 +125,79 @@ const Sound = (() => {
   }
   function ambientStop() { state.ambient = false; clearTimeout(ambientTimer); droneStop(); }
 
-  function stopAll() { ambientStop(); droneStop(); binauralStop(); }
+  // ---------------------------------------------------------------
+  // "Om Namah Shivaya" chant, sung by a synthesized voice (formant synthesis):
+  // a buzzing vocal source shaped by three moving resonances that form the vowels,
+  // a hum for M/N, a soft hiss for "Sh", plus a lower voice an octave below.
+  // ---------------------------------------------------------------
+  const V = { o: [450, 800, 2830], a: [730, 1090, 2440], i: [300, 2200, 2950], u: [350, 700, 2600], m: [250, 1100, 2300] };
+  // [sound, seconds, pitch step above base (semitones), loudness]
+  const MANTRA = [["o", .45, 0, 1], ["m", 2.1, 0, .55], ["n", .14, 0, .5], ["a", .4, 0, 1], ["m", .16, 0, .55], ["a", .55, 0, 1],
+                  ["sh", .2, 2, 0], ["i", .45, 2, 1], ["v", .1, 2, .6], ["a", .75, 2, 1], ["i", .12, 0, .9], ["a", 1.6, 0, 1]];
+  let chantNodes = null, chantTimer = null;
+  function chantVoice(t0, base, level, out) {
+    const src = [ctx.createOscillator(), ctx.createOscillator()], pre = ctx.createGain(); pre.gain.value = .5;
+    src[0].type = "sawtooth"; src[1].type = "sawtooth"; src[1].detune.value = 7;
+    const vib = ctx.createOscillator(), vibG = ctx.createGain(); vib.frequency.value = 5.2; vibG.gain.value = base * .012;
+    vib.connect(vibG); src.forEach(o => { vibG.connect(o.frequency); o.connect(pre); });
+    const amp = ctx.createGain(); amp.gain.value = 0;
+    const F = [0, 1, 2].map(k => { const f = ctx.createBiquadFilter(); f.type = "bandpass"; f.Q.value = [8, 10, 12][k]; pre.connect(f);
+      const g = ctx.createGain(); g.gain.value = [1, .55, .25][k]; f.connect(g).connect(amp); return { f, g }; });
+    const hum = ctx.createBiquadFilter(); hum.type = "lowpass"; hum.frequency.value = 320; const humG = ctx.createGain(); humG.gain.value = 0;
+    pre.connect(hum).connect(humG).connect(amp);
+    amp.connect(out);
+    let t = t0;
+    src.forEach(o => o.frequency.setValueAtTime(base, t0));
+    MANTRA.forEach(([p, d, step, loud]) => {
+      const f0 = base * Math.pow(2, step / 12), nasal = p === "m" || p === "n" || p === "v";
+      src.forEach(o => o.frequency.linearRampToValueAtTime(f0, t + Math.min(.12, d)));
+      const vw = V[nasal ? "m" : p] || V.a;
+      F.forEach((x, k) => { x.f.frequency.linearRampToValueAtTime(vw[k], t + Math.min(.09, d)); x.g.gain.linearRampToValueAtTime(nasal ? [.15, .05, .02][k] : [1, .55, .25][k], t + .06); });
+      humG.gain.linearRampToValueAtTime(nasal ? 1.4 : .15, t + .06);
+      amp.gain.linearRampToValueAtTime(p === "sh" ? .02 : level * loud, t + Math.min(.08, d));
+      if (p === "sh") {   // soft "sh" hiss
+        const n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * d, ctx.sampleRate), dd = b.getChannelData(0);
+        for (let i = 0; i < dd.length; i++) dd[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / dd.length);
+        n.buffer = b; const hp = ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 3200; hp.Q.value = .8;
+        const ng = ctx.createGain(); ng.gain.value = level * .9; n.connect(hp).connect(ng).connect(out); n.start(t);
+      }
+      t += d;
+    });
+    amp.gain.linearRampToValueAtTime(0, t + .5);
+    const stopAt = t + .6;
+    [...src, vib].forEach(o => { o.start(t0); o.stop(stopAt); });
+    return t - t0;
+  }
+  function chantOnce(t0) {
+    const g = chantNodes.g;
+    chantVoice(t0, 138.6, .16, g);                 // main voice (C#3)
+    chantVoice(t0 + .02, 69.3, .10, g);            // deep voice an octave lower
+    return chantVoice(t0 + .01, 207.7, .045, g);   // soft upper fifth for warmth
+  }
+  function chantStart() {
+    init(); if (chantNodes) return;
+    const g = ctx.createGain(); g.gain.value = .9; g.connect(bus);
+    chantNodes = { g }; state.chant = true;
+    if (!droneNodes) droneStart();                  // chant sits on the Om drone
+    const loop = t => {
+      if (!chantNodes) return;
+      const d = chantOnce(t);
+      const next = t + d + 1.4;
+      chantTimer = setTimeout(() => loop(next), Math.max(0, (next - ctx.currentTime - 1.5) * 1000));
+    };
+    loop(ctx.currentTime + .3);
+  }
+  function chantStop() {
+    if (!chantNodes) return;
+    clearTimeout(chantTimer);
+    const g = chantNodes.g, t = ctx.currentTime;
+    g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 3);
+    setTimeout(() => g.disconnect(), 3500);
+    chantNodes = null; state.chant = false;
+    if (!state.ambient) droneStop();
+  }
+
+  function stopAll() { chantStop(); ambientStop(); droneStop(); binauralStop(); }
   function setVolume(v) { init(); vol.gain.setTargetAtTime(v, ctx.currentTime, 0.1); }
   // Route all meditation sound into a recording destination too
   function connectTo(node) { init(); out.connect(node); }
@@ -134,10 +206,10 @@ const Sound = (() => {
   function run(cmd) {
     const map = { bowl: () => bowl(196), deepBowl, bell: () => bell(1), bell3: () => bell(3),
       droneOn: droneStart, droneOff: droneStop, ambientOn: ambientStart, ambientOff: ambientStop,
-      binOn: binauralStart, binOff: binauralStop, stopAll };
+      binOn: binauralStart, binOff: binauralStop, chantOn: chantStart, chantOff: chantStop, stopAll };
     map[cmd]?.();
   }
 
-  return { init, bowl, bell, droneStart, droneStop, ambientStart, ambientStop, binauralStart, binauralStop,
+  return { init, bowl, bell, chantStart, chantStop, droneStart, droneStop, ambientStart, ambientStop, binauralStart, binauralStop,
            stopAll, setVolume, connectTo, run, state, get ctx() { return init(); } };
 })();

@@ -1,5 +1,5 @@
 // Caches the app shell for fast start and install. Video never touches this cache.
-const CACHE = "soulora-v5";
+const CACHE = "soulora-v6";
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./sounds.js", "./drive.js", "./peerjs.min.js",
                "./logo.png", "./icon-192.png", "./icon-512.png", "./manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });

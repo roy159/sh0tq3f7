@@ -515,6 +515,7 @@ function onHostData(m) {
     const s = m.sound || {};
     if (s.ambient) Sound.ambientStart(); else if (s.drone) Sound.droneStart();
     if (s.binaural) Sound.binauralStart();
+    if (s.chant) Sound.chantStart();
     sendState();
     if (m.rec) showRecToGuest(true);
   }
