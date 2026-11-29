@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a1633">
 <meta name="robots" content="noindex, nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob: mediastream:; connect-src 'self' https://api.ip.sb https://www.googleapis.com https://accounts.google.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://accounts.google.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://www.youtube.com https://s.ytimg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob: mediastream:; connect-src 'self' https://api.ip.sb https://www.googleapis.com https://accounts.google.com https://0.peerjs.com wss://0.peerjs.com; frame-src https://accounts.google.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -196,10 +196,12 @@
     <button class="li snd" data-a="bell3"><i class="ic gold"><svg><use href="#i-bell"/></svg></i><div><b>Temple bell</b><span>Three strikes</span></div><em><svg><use href="#i-play"/></svg></em></button>
     <div class="li-sep"></div>
     <button class="li snd tog" data-on="ambientOn" data-off="ambientOff" data-k="ambient"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Healing ambience</b><span>Om drone with bowls</span></div><em class="sw"></em></button>
-    <button class="li snd tog" data-on="chantOn" data-off="chantOff" data-k="chant"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Om Namah Shivaya</b><span>Chant on the Om drone, repeats</span></div><em class="sw"></em></button>
     <button class="li snd tog" data-on="droneOn" data-off="droneOff" data-k="drone"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Om drone</b><span>136.1 Hz</span></div><em class="sw"></em></button>
     <button class="li snd tog" data-on="binOn" data-off="binOff" data-k="binaural"><i class="ic violet"><svg><use href="#i-spa"/></svg></i><div><b>Theta waves</b><span>Binaural 6 Hz · headphones</span></div><em class="sw"></em></button>
   </div>
+  <div class="sh-head" style="margin-top:16px"><b>YouTube music</b><span>Streams on everyone's phone and repeats until you stop it</span></div>
+  <div class="list" id="ytList"></div>
+  <button class="btn-ghost" id="btnYtAdd">+ Add YouTube link</button>
   <button class="btn-ghost" id="btnStopAll">Stop all sounds</button>
 </div>
 
@@ -280,6 +282,11 @@
   </div>
 </div>
 
+<div id="ytCard" class="yt-card hidden">
+  <div class="yt-top"><span id="ytTitle">YouTube</span><button id="ytClose" class="host-only" aria-label="Stop music">✕</button></div>
+  <div id="ytBox"></div>
+  <div id="ytNote" class="yt-note hidden"></div>
+</div>
 <div id="toast" class="toast"></div>
 
 <script src="peerjs.min.js"></script>

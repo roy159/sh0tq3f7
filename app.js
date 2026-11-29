@@ -12,6 +12,12 @@ const CONFIG = {
     location: "Khulna, Bangladesh · Online sessions",
     whatsapp: "+880 1717 222 077"
   },
+  // YouTube music the coach can stream to everyone (official YouTube player). start/end in seconds, 0 = whole video
+  music: [
+    { id: "yc215holBoQ", title: "Om Namah Shivaya", by: "RAJ KUMAR MISHRA", start: 0, end: 0 },
+    { id: "xvNhyy820zs", title: "Om Namah Shivaya Chant 108 Times (432Hz)", by: "Reel Ai Devotional", start: 0, end: 0 },
+    { id: "V45a1buQKxo", title: "7 Chakra Bija Mantras", by: "FITSRI", start: 0, end: 0 }
+  ],
   googleClientId: "194800629316-at3086hounq1fli99ve2mj1b13tbddld.apps.googleusercontent.com",   // Google Cloud → Credentials (public by design)
   coachEmail: "",            // only this Google account may save recordings, e.g. "mithila@gmail.com"
   driveFolder: "Soulora Sessions",
@@ -393,7 +399,7 @@ async function hostStart(tries = 0, fixedRoom = null, t = 0) {
       states.set(conn.peer, { mic: true, cam: true });
       const st = { [myId]: myState() };
       conns.forEach((_, id) => { if (id !== conn.peer) st[id] = states.get(id); });
-      conn.send({ t: "welcome", hostName: myName, states: st, rec: Drive.isRecording(),
+      conn.send({ t: "welcome", hostName: myName, states: st, rec: Drive.isRecording(), yt: YT.current(),
         peers: [...conns.keys()].filter(id => id !== conn.peer).map(id => ({ id, name: names.get(id) })),
         sound: { ...Sound.state } });
       broadcast({ t: "joined", id: conn.peer, name }, conn.peer);
@@ -515,11 +521,12 @@ function onHostData(m) {
     const s = m.sound || {};
     if (s.ambient) Sound.ambientStart(); else if (s.drone) Sound.droneStart();
     if (s.binaural) Sound.binauralStart();
-    if (s.chant) Sound.chantStart();
+    if (m.yt) YT.play(m.yt);
     sendState();
     if (m.rec) showRecToGuest(true);
   }
-  if (m.t === "snd") Sound.run(m.a);
+  if (m.t === "snd") { Sound.run(m.a); if (m.a === "stopAll") YT.stop(); }
+  if (m.t === "yt") m.play ? YT.play(m.play) : YT.stop();
   if (m.t === "rec") showRecToGuest(m.on);
   if (m.t === "state") { if (m.id !== myId) { states.set(m.id, { mic: m.mic, cam: m.cam }); applyState(m.id); } }
   if (m.t === "joined") { allowed.add(m.id); names.set(m.id, String(m.name).slice(0, 30)); states.set(m.id, { mic: true, cam: true }); toast(`🪷 ${m.name} joined`); }
@@ -888,8 +895,85 @@ document.querySelectorAll(".snd").forEach(b => b.onclick = () => {
   if (b.classList.contains("tog")) playForAll(Sound.state[b.dataset.k] ? b.dataset.off : b.dataset.on);
   else { playForAll(b.dataset.a); b.classList.add("flash"); setTimeout(() => b.classList.remove("flash"), 700); }
 });
-$("btnStopAll").onclick = () => playForAll("stopAll");
-function paintSoundButtons() { document.querySelectorAll(".snd.tog").forEach(b => b.classList.toggle("active", !!Sound.state[b.dataset.k])); }
+$("btnStopAll").onclick = () => { playForAll("stopAll"); YT.stop(); };
+// =====================================================================
+// YOUTUBE MUSIC: official YouTube IFrame player on every phone, synced by the coach.
+// Streams from YouTube (artist keeps views); loops the chosen part.
+// =====================================================================
+const YT = (() => {
+  let api = null, player = null, cur = null, loopTimer = null;
+  const loadApi = () => api ??= new Promise(res => {
+    window.onYouTubeIframeAPIReady = () => res(window.YT);
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+  });
+  const note = html => { $("ytNote").innerHTML = html; $("ytNote").classList.toggle("hidden", !html); };
+  async function play(t) {
+    if (!t?.id || !/^[\w-]{11}$/.test(t.id)) return;
+    cur = { id: t.id, title: String(t.title || "YouTube").slice(0, 80), start: +t.start || 0, end: +t.end || 0 };
+    $("ytTitle").textContent = "♪ " + cur.title; $("ytCard").classList.remove("hidden"); note("");
+    const Y = await loadApi();
+    clearInterval(loopTimer);
+    const vars = { autoplay: 1, playsinline: 1, controls: 1, rel: 0, modestbranding: 1, start: cur.start };
+    if (cur.end > cur.start) vars.end = cur.end;
+    if (player) { player.loadVideoById({ videoId: cur.id, startSeconds: cur.start, endSeconds: vars.end }); }
+    else {
+      $("ytBox").innerHTML = '<div id="ytFrame"></div>';
+      player = new Y.Player("ytFrame", { width: 220, height: 200, videoId: cur.id, playerVars: vars, host: "https://www.youtube-nocookie.com",
+        events: {
+          onReady: e => e.target.playVideo(),
+          onStateChange: e => { if (e.data === Y.PlayerState.ENDED && cur) { player.seekTo(cur.start, true); player.playVideo(); } },
+          onError: () => note(`This video can't play inside apps. <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open in YouTube</a>`)
+        } });
+    }
+    // loop only the chosen part
+    loopTimer = setInterval(() => {
+      try {
+        if (!cur || !player?.getCurrentTime) return;
+        if (cur.end > cur.start && player.getCurrentTime() >= cur.end - .3) { player.seekTo(cur.start, true); player.playVideo(); }
+        if (player.getPlayerState?.() === Y.PlayerState.CUED || player.getPlayerState?.() === -1) note("Tap ▶ in the player to hear the music");
+        else if ($("ytNote").textContent.startsWith("Tap")) note("");
+      } catch {}
+    }, 700);
+  }
+  function stop() {
+    clearInterval(loopTimer); cur = null;
+    try { player?.stopVideo(); } catch {}
+    $("ytCard").classList.add("hidden");
+  }
+  return { play, stop, current: () => cur };
+})();
+$("ytClose").onclick = () => { YT.stop(); broadcast({ t: "yt" }); renderYt(); };
+
+const fmtT = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const parseT = v => { const m = String(v).trim().match(/^(\d+):(\d{1,2})$/); return m ? +m[1] * 60 + +m[2] : (/^\d+$/.test(String(v).trim()) ? +v : NaN); };
+const ytIdOf = u => (String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/) || [])[1] || (/^[\w-]{11}$/.test(u) ? u : "");
+const loadMusic = () => { try { return JSON.parse(localStorage.getItem("soulora_music") || "null") || CONFIG.music; } catch { return CONFIG.music; } };
+const saveMusic = l => localStorage.setItem("soulora_music", JSON.stringify(l));
+function renderYt() {
+  const box = $("ytList"); if (!box) return;
+  const list = loadMusic(), playing = YT.current()?.id;
+  box.innerHTML = "";
+  list.forEach((m, i) => {
+    const b = document.createElement("div"); b.className = "li snd" + (playing === m.id ? " active" : "");
+    b.innerHTML = `<i class="ic red"><svg><use href="#i-play"/></svg></i><div><b></b><span></span></div><button class="yt-del" aria-label="Remove">✕</button><em class="sw"></em>`;
+    b.querySelector("b").textContent = m.title; b.querySelector("span").textContent = m.by || "YouTube";
+    b.querySelector(".yt-del").onclick = e => { e.stopPropagation(); if (confirm(`Remove "${m.title}" from the list?`)) { list.splice(i, 1); saveMusic(list); renderYt(); } };
+    b.onclick = () => {
+      if (playing === m.id) { YT.stop(); broadcast({ t: "yt" }); }
+      else { YT.play(m); broadcast({ t: "yt", play: YT.current() }); }
+      setTimeout(renderYt, 50);
+    };
+    box.appendChild(b);
+  });
+}
+$("btnYtAdd").onclick = () => {
+  const url = prompt("Paste a YouTube link"); if (!url) return;
+  const id = ytIdOf(url.trim()); if (!id) return toast("That is not a YouTube link");
+  const title = (prompt("Name for this music", "My music") || "My music").trim().slice(0, 60);
+  const list = loadMusic(); list.push({ id, title, by: "YouTube", start: 0, end: 0 }); saveMusic(list); renderYt();
+};
+
+function paintSoundButtons() { renderYt(); document.querySelectorAll(".snd.tog").forEach(b => b.classList.toggle("active", !!Sound.state[b.dataset.k])); }
 
 // Invite
 let inv = {};
@@ -933,7 +1017,7 @@ function ended(title) {
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   localStream?.getTracks().forEach(t => t.stop());
   clearInterval(roomTimer); closeSheets(); clearTimeout(hideTimer);
-  Sound.stopAll(); setTimeout(() => Sound.bowl(146.8, 0.45), 600);
+  Sound.stopAll(); YT.stop(); setTimeout(() => Sound.bowl(146.8, 0.45), 600);
   $("byeTitle").textContent = title;
   if (isHost && Drive.isRecording()) Rec.stop();
   show("bye");
