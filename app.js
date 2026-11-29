@@ -901,45 +901,24 @@ $("btnStopAll").onclick = () => { playForAll("stopAll"); YT.stop(); };
 // Streams from YouTube (artist keeps views); loops the chosen part.
 // =====================================================================
 const YT = (() => {
-  let api = null, player = null, cur = null, loopTimer = null;
-  const loadApi = () => api ??= new Promise(res => {
-    window.onYouTubeIframeAPIReady = () => res(window.YT);
-    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
-  });
+  let cur = null;
   const note = html => { $("ytNote").innerHTML = html; $("ytNote").classList.toggle("hidden", !html); };
-  async function play(t) {
+  function play(t) {
     if (!t?.id || !/^[\w-]{11}$/.test(t.id)) return;
-    cur = { id: t.id, title: String(t.title || "YouTube").slice(0, 80), start: +t.start || 0, end: +t.end || 0 };
-    $("ytTitle").textContent = "♪ " + cur.title; $("ytCard").classList.remove("hidden"); note("");
-    const Y = await loadApi();
-    clearInterval(loopTimer);
-    const vars = { autoplay: 1, playsinline: 1, controls: 1, rel: 0, modestbranding: 1, start: cur.start };
-    if (cur.end > cur.start) vars.end = cur.end;
-    if (player) { player.loadVideoById({ videoId: cur.id, startSeconds: cur.start, endSeconds: vars.end }); }
-    else {
-      $("ytBox").innerHTML = '<div id="ytFrame"></div>';
-      player = new Y.Player("ytFrame", { width: 220, height: 200, videoId: cur.id, playerVars: vars, host: "https://www.youtube-nocookie.com",
-        events: {
-          onReady: e => e.target.playVideo(),
-          onStateChange: e => { if (e.data === Y.PlayerState.ENDED && cur) { player.seekTo(cur.start, true); player.playVideo(); } },
-          onError: () => note(`This video can't play inside apps. <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open in YouTube</a>`)
-        } });
-    }
-    // loop only the chosen part
-    loopTimer = setInterval(() => {
-      try {
-        if (!cur || !player?.getCurrentTime) return;
-        if (cur.end > cur.start && player.getCurrentTime() >= cur.end - .3) { player.seekTo(cur.start, true); player.playVideo(); }
-        if (player.getPlayerState?.() === Y.PlayerState.CUED || player.getPlayerState?.() === -1) note("Tap ▶ in the player to hear the music");
-        else if ($("ytNote").textContent.startsWith("Tap")) note("");
-      } catch {}
-    }, 700);
+    cur = { id: t.id, title: String(t.title || "YouTube").slice(0, 80) };
+    $("ytTitle").textContent = "♪ " + cur.title; $("ytCard").classList.remove("hidden");
+    // Plain official embed: autoplay + loop the whole video (loop needs playlist=same id)
+    const src = `https://www.youtube.com/embed/${cur.id}?autoplay=1&loop=1&playlist=${cur.id}&playsinline=1&rel=0&modestbranding=1`;
+    $("ytBox").innerHTML = "";
+    const f = document.createElement("iframe");
+    f.src = src; f.width = 220; f.height = 200;
+    f.allow = "autoplay; encrypted-media; picture-in-picture";
+    f.referrerPolicy = "strict-origin-when-cross-origin";   // YouTube requires the site address
+    f.title = cur.title;
+    $("ytBox").appendChild(f);
+    note(`No sound? Tap ▶ in the player. <a href="https://www.youtube.com/watch?v=${cur.id}" target="_blank" rel="noopener">Open in YouTube</a>`);
   }
-  function stop() {
-    clearInterval(loopTimer); cur = null;
-    try { player?.stopVideo(); } catch {}
-    $("ytCard").classList.add("hidden");
-  }
+  function stop() { cur = null; $("ytBox").innerHTML = ""; $("ytCard").classList.add("hidden"); }
   return { play, stop, current: () => cur };
 })();
 $("ytClose").onclick = () => { YT.stop(); broadcast({ t: "yt" }); renderYt(); };
