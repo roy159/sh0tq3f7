@@ -294,7 +294,7 @@ const saveSched = list => localStorage.setItem("soulora_sched", JSON.stringify(l
 function renderUpcoming() {
   const box = $("upcoming"); if (!box || !isHost) return;
   const now = Date.now() / 1000;
-  const list = loadSched().filter(s => s.t > now - 6 * 3600).sort((x, y) => x.t - y.t);
+  const list = loadSched().filter(s => s.t + (s.dur || 60) * 60 + 2 * 3600 > now).sort((x, y) => x.t - y.t);   // stays listed until 2 h after it ends (up to 8 h sessions)
   saveSched(list);
   box.innerHTML = list.length ? `<div class="up-title">Upcoming sessions</div>` : "";
   list.forEach(s => {
